@@ -1,0 +1,39 @@
+# --- Android Studio / Gradle (from template) ---
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+/.idea/deploymentTargetSelector.xml
+/.idea/firebender
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# --- LifeCache: never commit personal data, models or secrets (GUIDE §14) ---
+# Databases and backups pulled from the phone
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+/backup/
+/exports/
+# On-device AI model files (~550 MB)
+*.task
+*.tflite
+*.litertlm
+# Signing keys and their passwords
+*.jks
+*.keystore
+keystore.properties
+# Release outputs
+/release/
+*.apk
+*.aab

@@ -1,0 +1,12 @@
+# Keep line endings stable across Windows/macOS/Linux
+* text=auto
+# The Unix Gradle wrapper must keep LF or it breaks on macOS/Linux
+gradlew text eol=lf
+*.sh text eol=lf
+# Windows scripts keep CRLF
+*.bat text eol=crlf
+# Binary files
+*.jar binary
+*.webp binary
+*.png binary
+*.jpg binary
