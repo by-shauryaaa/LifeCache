@@ -95,3 +95,15 @@ A plain-language running log of what happened, when, and who did it.
     - README rubric table, MIT license, and a GitHub Release with the APK.
 
 - **[12:41] [CC]** : Locked PLAN.md with a banner at the top saying it's frozen and that GUIDE.md wins where they differ. Planning is done. Next is Day 1, starting with D1.1 (installing JDK 21), which is still waiting on the developer.
+
+- **[12:55] [CC]** : Day 1 setup done (D1.1, D1.2, D1.3). The developer said go.
+  - **D1.1 Java:** installed Microsoft OpenJDK **21.0.13** (ARM64) with winget, at `C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot`. Pointed the project's Gradle JDK at it in `.gradle/config.properties` (Android Studio reads this file). For command-line builds, set `JAVA_HOME` to that folder first. If Android Studio ever shows a Gradle JDK error, check Settings → Build Tools → Gradle → Gradle JDK points to this JDK 21.
+  - **D1.2 First build:** `./gradlew assembleDebug` → **BUILD SUCCESSFUL in 3m 17s** (first run, with downloads). The debug APK is ~27 MB. One harmless warning: "Unable to strip libandroidx.graphics.path.so".
+  - **D1.3 Git + GitHub:**
+    - `git init` on branch `main`.
+    - `.gitignore` extended to exclude databases, backups, AI model files, keystores and APKs.
+    - Added `.gitattributes` so `gradlew` keeps Unix line endings (otherwise it breaks for anyone cloning on Mac/Linux).
+    - First commit `e8a76fb`.
+    - Private repo created and pushed: https://github.com/by-shauryaaa/LifeCache
+  - Left `docs/reviewer_1.md` (a copy of an external review the developer put in docs) **out of git** until the developer says whether it belongs in the repo.
+  - Next: D1.4 (dependencies).
