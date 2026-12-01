@@ -1,0 +1,22 @@
+{
+  "_note": "SYNTHETIC demo day: the ghost event. Calendar says 'Lab session' in Lab 3, but the stay point is the Hostel and YouTube is active (ghost-event contradiction).",
+  "name": "Ghost Wednesday",
+  "dayOffset": -1,
+  "observations": [
+    { "id": "demo:wed:loc:hostel", "source": "LOCATION", "start": "13:20", "end": "17:10",
+      "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.6100, "lng": 77.2001, "accuracyM": 16,
+      "reliability": 0.80, "uncertaintySec": 120 },
+
+    { "id": "demo:wed:cal:lab", "source": "CALENDAR", "start": "14:00", "end": "16:00",
+      "title": "Lab session", "text": "Lab 3, Main Block", "place": "demo:place:lab3",
+      "reliability": 0.50, "uncertaintySec": 0 },
+
+    { "id": "demo:wed:app:youtube", "source": "APP_USAGE", "start": "14:12", "end": "15:24",
+      "title": "YouTube", "appCategory": "VIDEO", "uri": "com.google.android.youtube",
+      "reliability": 0.70, "uncertaintySec": 1 },
+
+    { "id": "demo:wed:app:instagram", "source": "APP_USAGE", "start": "15:30", "end": "15:41",
+      "title": "Instagram", "appCategory": "SOCIAL", "uri": "com.instagram.android",
+      "reliability": 0.70, "uncertaintySec": 1 }
+  ]
+}
