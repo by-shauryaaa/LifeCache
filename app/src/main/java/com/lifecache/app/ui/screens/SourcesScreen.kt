@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -20,15 +21,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lifecache.app.data.db.Source
 import com.lifecache.app.designsystem.LcTheme
 import com.lifecache.app.designsystem.components.label
+import com.lifecache.app.ingest.Permissions
+import com.lifecache.app.ingest.location.LocationTrackerService
+import com.lifecache.app.ui.Fmt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Sources: counts per source, Demo mode, known places. Sync/tracking controls arrive on Day 2. */
+/** Sources: Demo mode, location tracking, counts per source, known places. */
 @Composable
 fun SourcesScreen(onBack: () -> Unit) {
     val container = appContainer()
@@ -57,6 +62,9 @@ fun SourcesScreen(onBack: () -> Unit) {
             }
             HorizontalDivider(color = c.outline)
 
+            TrackingSection(onStatus = { status = it })
+            HorizontalDivider(color = c.outline)
+
             Text("Evidence by source", style = LcTheme.type.label, color = c.textMuted)
             val bySource = counts.associate { it.source to it.count }
             Source.entries.forEach { src ->
@@ -83,10 +91,58 @@ fun SourcesScreen(onBack: () -> Unit) {
                 }) { Text("Reload demo data") }
             }
             Text(
-                "Sync now, Start tracking and Import AI model arrive on Days 2–5.",
+                "Sync now and Import AI model arrive later in the build.",
                 style = LcTheme.type.bodyMuted, color = c.textMuted,
             )
             status?.let { Text(it, style = LcTheme.type.bodyMuted, color = c.evidence) }
         }
+    }
+}
+
+/** Start/stop the location tracker (D2.5). Shows fix count and last fix so you can see it works. */
+@Composable
+private fun TrackingSection(onStatus: (String) -> Unit) {
+    val container = appContainer()
+    val context = LocalContext.current
+    val running by LocationTrackerService.running.collectAsStateWithLifecycle()
+    val fixes by container.database.locationSampleDao().observeCount().collectAsStateWithLifecycle(0)
+    val latest by container.database.locationSampleDao().observeLatest().collectAsStateWithLifecycle(null)
+    val scope = rememberCoroutineScope()
+    val c = LcTheme.colors
+
+    Text("Location tracking", style = LcTheme.type.title, color = c.text)
+    Text(
+        if (running) "Tracking now. Stop it when you're done for the day."
+        else "Start just before you leave. Uses GPS outdoors and the phone's own network location indoors.",
+        style = LcTheme.type.bodyMuted, color = c.textMuted,
+    )
+    Text(
+        "$fixes location fixes saved" + (latest?.let { " · last at ${Fmt.time(it)}" } ?: ""),
+        style = LcTheme.type.mono, color = if (running) c.evidence else c.textMuted,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(LcTheme.spacing.sm)) {
+        if (running) {
+            Button(onClick = { LocationTrackerService.stop(context); onStatus("Tracking stopped. Stay points saved.") }) {
+                Text("Stop tracking")
+            }
+        } else {
+            Button(onClick = {
+                if (Permissions.location(context) == Permissions.Access.DENIED) {
+                    onStatus("Allow location on the Permissions screen first.")
+                } else {
+                    LocationTrackerService.start(context)
+                    onStatus("Tracking started. Look for the LifeCache notification.")
+                }
+            }) { Text("Start tracking") }
+        }
+        OutlinedButton(onClick = {
+            scope.launch {
+                val n = withContext(Dispatchers.IO) {
+                    val now = System.currentTimeMillis()
+                    container.locationIngestor.rebuild(from = now - 2 * 24 * 3_600_000L, to = now + 1)
+                }
+                onStatus("$n stay points in the last 2 days. Turn Demo mode off to see them on the timeline.")
+            }
+        }) { Text("Build stay points") }
     }
 }

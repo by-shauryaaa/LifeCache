@@ -141,3 +141,16 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
 ## 2026-12-03 (Thu)
 
 - **[00:03] [AGY]** : Removed `docs/PLAN.md` and `docs/reviewer_1.md` as requested, ran `./gradlew testDebugUnitTest`, committed pending icon & docs changes, and pushed to `origin/main`.
+
+- **[00:45] [CC]** : Day 2 started. Reordered it because it's already Thursday: location is the only source that can't be read back later, so the tracker comes first. Photos, calendar and app usage can still be ingested afterwards.
+  - **Database is now version 2** and has a new `location_sample` table holding every raw tracker fix. This is a deviation from GUIDE §8: stay points get recomputed from the raw fixes, so the detector and place names can be fixed after Thursday without losing anything. Destructive migration now applies **only from v1** (demo-only data). From v2 on, a schema change without a real Migration makes Room crash instead of silently wiping real data.
+  - **D2.5 Location tracker** (`ingest/location/`):
+    - It's a foreground service of type location, using the platform `LocationManager`. GPS every 30 s, plus the **network provider** every 60 s. The network provider is a deviation: GUIDE said GPS only, but GPS gets no fix indoors (the presentation room). It's still the platform API, not Play services, and the app still has no INTERNET permission.
+    - The notification shows the fix count and last fix time, plus a Stop button.
+    - Stay points: within 150 m, at least 8 minutes, a silence over 45 minutes splits a stay, and fixes worse than 250 m are dropped. Each one snaps to a REAL KnownPlace within its radius, otherwise it's "Unnamed place". ID: `REAL:LOCATION:stay:<start>`. Stay points are rebuilt on Stop and with "Build stay points".
+    - Not done yet: "Name this place".
+  - **D2.1 Permissions screen:** per-permission cards with a reason for each, plus "Allow all at once". Photos detects "Selected photos only" as partial access. Location detects approximate-only. Usage access opens the system settings page. Statuses re-check on return to the app.
+  - Manifest: media, calendar, location, foreground-service-location, notifications, usage stats and QUERY_ALL_PACKAGES permissions added. Still no INTERNET.
+  - Sources screen: a Start/Stop tracking button, the saved-fix count and last fix time, and "Build stay points".
+  - Tests: new `StayPointsTest` (4 tests). All 9 unit tests pass and the debug build succeeds.
+  - Not installed yet, because the phone isn't connected.

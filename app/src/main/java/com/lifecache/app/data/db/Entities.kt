@@ -141,3 +141,19 @@ data class ObservationFtsEntity(
     val title: String,
     val body: String,
 )
+
+/**
+ * One raw GPS/network fix from the location tracker (REAL data only).
+ * Kept as-is so stay points can be recomputed (and the algorithm fixed) after the fact:
+ * location is the one source that can't be re-read from the phone later.
+ */
+@Entity(tableName = "location_sample", indices = [Index("time")])
+data class LocationSampleEntity(
+    /** Fix time, epoch millis UTC. Unique: a re-delivered fix replaces itself. */
+    @PrimaryKey val time: Long,
+    val lat: Double,
+    val lng: Double,
+    val accuracyM: Float?,
+    /** "gps", "network", "fused"... */
+    val provider: String,
+)

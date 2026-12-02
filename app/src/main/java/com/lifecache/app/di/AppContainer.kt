@@ -4,6 +4,7 @@ import android.content.Context
 import com.lifecache.app.data.db.LifeCacheDatabase
 import com.lifecache.app.data.repo.AppSettings
 import com.lifecache.app.data.repo.TimelineRepository
+import com.lifecache.app.ingest.location.LocationIngestor
 import com.lifecache.app.ingest.seed.SeedIngestor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,4 +24,5 @@ class AppContainer(context: Context) {
     val settings: AppSettings by lazy { AppSettings(appContext) }
     val seedIngestor: SeedIngestor by lazy { SeedIngestor(appContext, database) }
     val timelineRepository: TimelineRepository by lazy { TimelineRepository(database, settings) }
+    val locationIngestor: LocationIngestor by lazy { LocationIngestor(database) }
 }

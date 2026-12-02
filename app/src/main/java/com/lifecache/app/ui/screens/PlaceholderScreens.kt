@@ -16,19 +16,3 @@ fun EventScreen(eventId: String, onBack: () -> Unit) {
         )
     }
 }
-
-/** Onboarding & permissions (D2.1). */
-@Composable
-fun OnboardingScreen(onBack: () -> Unit) {
-    LcScreen(title = "Permissions", onBack = onBack) { padding ->
-        PlaceholderBody(
-            padding,
-            listOf(
-                "Permissions",
-                "Built on Day 2. Each permission is explained before it's requested.",
-                "Photos (Allow all), photo location, audio, calendar, location, notifications, and Usage access.",
-                "LifeCache has no internet permission. Nothing you grant here can leave the phone.",
-            ),
-        )
-    }
-}

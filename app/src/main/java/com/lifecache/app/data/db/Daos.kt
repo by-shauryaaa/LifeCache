@@ -39,6 +39,13 @@ interface ObservationDao {
 
     @Query("DELETE FROM observation WHERE dataset = :dataset")
     suspend fun deleteDataset(dataset: Dataset)
+
+    /** IDs of one source's rows in a time range, e.g. stay points about to be recomputed. */
+    @Query("SELECT id FROM observation WHERE dataset = :dataset AND source = :source AND startTime >= :from AND startTime < :to")
+    suspend fun idsInRange(dataset: Dataset, source: Source, from: Long, to: Long): List<String>
+
+    @Query("DELETE FROM observation WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
 }
 
 @Dao
@@ -141,4 +148,19 @@ interface SyncStateDao {
 
     @Query("SELECT * FROM sync_state")
     fun observeAll(): Flow<List<SyncStateEntity>>
+}
+
+@Dao
+interface LocationSampleDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: LocationSampleEntity)
+
+    @Query("SELECT * FROM location_sample WHERE time >= :from AND time < :to ORDER BY time")
+    suspend fun between(from: Long, to: Long): List<LocationSampleEntity>
+
+    @Query("SELECT COUNT(*) FROM location_sample")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT MAX(time) FROM location_sample")
+    fun observeLatest(): Flow<Long?>
 }
