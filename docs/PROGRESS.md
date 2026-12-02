@@ -17,6 +17,7 @@ A plain-language running log of what happened, when, and who did it.
 |---|---|
 | DEV | Developer |
 | CC | Claude Code (Opus 5.5) |
+| AGY | Antigravity |
 
 ---
 
@@ -132,3 +133,11 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
   - Privacy note: a screenshot I took to check the app caught the developer's notification shade (personal notifications) instead of the app. I deleted it immediately, kept nothing, and won't take phone screenshots without asking first.
   - Still open from D1.12: confirming the exact Realme path to **All permissions** (App info → Permissions → ⋮ → All permissions?) for the privacy part of the demo. Do it any time before Day 5.
   - Commit + tag `demo-ready-day1` (D1.13).
+
+- **[13:38] [AGY]** : Replaced the default Android launcher icon with the custom `LIFE` app icon.
+  - Added full-bleed adaptive icon foreground (`drawable-nodpi/ic_launcher_foreground.png`), `#F7F7C5` background (`ic_launcher_background.xml`), updated `mipmap-anydpi/ic_launcher*.xml` (removed `<monochrome>`), and replaced template `.webp` mipmaps (`mdpi`–`xxxhdpi`) with `ic_launcher.png` / `ic_launcher_round.png`.
+  - Built (`./gradlew assembleDebug`) and installed on `RMX3944 - 16` (`./gradlew installDebug`).
+
+## 2026-12-03 (Thu)
+
+- **[00:03] [AGY]** : Removed `docs/PLAN.md` and `docs/reviewer_1.md` as requested, ran `./gradlew testDebugUnitTest`, committed pending icon & docs changes, and pushed to `origin/main`.
