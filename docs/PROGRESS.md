@@ -120,3 +120,15 @@ A plain-language running log of what happened, when, and who did it.
   - **D1.11 Timeline:** the timeline screen shows a day's evidence on the rail with `EvidenceCard`s. Tap one to see its raw facts.
   - **Tests:** `SeedParserTest`, 5 tests: anchor-Thursday rule across the demo week, both seed days land on the right dates, IDs are unique and stay the same across weeks, and every place id exists.
   - Not done yet: D1.12 (signing key + phone install + Realme "All permissions" path) needs the phone connected. D1.13 (tag) comes after that.
+
+## 2026-12-02 (Wed)
+
+Day 1 ran into the morning of Day 2 because the phone wasn't connected until today.
+
+- **[13:15] [CC]** : D1.12 done (mostly), and Day 1 closed.
+  - Phone connected over USB: Realme RMX3944 (P3x), Android 16, SDK 36.
+  - **Signing key** created at `C:\Users\Shaurya\.lifecache-keys\lifecache.jks` (outside the repo). Its password is in `keystore.properties` at the project root, which git ignores. Debug and release builds both use this key now. Confirmed with `apksigner`: signer is "CN=LifeCache". **The developer should back up the .jks file.** Losing it means no in-place updates on the demo phone.
+  - `./gradlew installDebug` installed fine. Realme didn't block it, so "Disable permission monitoring" wasn't needed. The app launches with no crash, and logcat shows "Demo data seeded". **DEV checked on the phone: it works** (Home shows the demo days, the timeline and "Why?" open).
+  - Privacy note: a screenshot I took to check the app caught the developer's notification shade (personal notifications) instead of the app. I deleted it immediately, kept nothing, and won't take phone screenshots without asking first.
+  - Still open from D1.12: confirming the exact Realme path to **All permissions** (App info → Permissions → ⋮ → All permissions?) for the privacy part of the demo. Do it any time before Day 5.
+  - Commit + tag `demo-ready-day1` (D1.13).
