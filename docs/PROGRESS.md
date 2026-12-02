@@ -172,7 +172,7 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
   - **D2.7 Sources screen:** Sync now with last sync time and a per-source summary, tracking, unnamed places, and counts. Per-source on/off toggles are not done yet.
   - Tests: new `UsageSessionsTest` (4 tests). **All 13 unit tests pass.** Checked with `aapt2 dump permissions`: still no INTERNET.
 
-- **[00:52] [CC]** : Day 2 tested on the phone (D2.8). Everything except the calendar check passes.
+- **[00:50] [CC]** : Day 2 tested on the phone (D2.8). Everything except the calendar check passes.
   - **Bug found and fixed:** the v1→v2 database upgrade wiped the demo data, but the seeder still thought it was seeded, because the anchor date was unchanged. `SeedIngestor` now also re-seeds when there are no DEMO rows.
   - DEV granted every permission (precise location, all photos, usage access). Confirmed with `dumpsys`/`appops`. The tracker runs as a foreground service of type location, with the notification visible.
   - **Real data after the first sync:**
