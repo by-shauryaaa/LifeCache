@@ -33,6 +33,7 @@ class SyncOrchestrator(
     private val calendar = CalendarIngestor(context)
     private val usage = UsageIngestor(context)
     private val mutex = Mutex()
+    private val prefs = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
 
     data class Status(val running: Boolean = false, val lastSync: Long? = null, val summary: String? = null)
 
@@ -49,10 +50,13 @@ class SyncOrchestrator(
             val places = db.knownPlaceDao().all(Dataset.REAL)
 
             step(counts, "Photos", Permissions.photos(context) != Permissions.Access.DENIED) {
-                val since = watermark(Source.PHOTO) ?: (now - FIRST_SYNC_LOOKBACK_MS)
+                // When photo parsing changes, re-read the lookback once (same IDs, so rows are replaced).
+                val rescan = prefs.getInt(KEY_MEDIA_VERSION, 0) < MEDIA_INGEST_VERSION
+                val since = (if (rescan) null else watermark(Source.PHOTO)) ?: (now - FIRST_SYNC_LOOKBACK_MS)
                 val items = media.images(since, places)
                 upsert(items)
                 setWatermark(Source.PHOTO, now)
+                prefs.edit().putInt(KEY_MEDIA_VERSION, MEDIA_INGEST_VERSION).apply()
                 items.size
             }
             step(counts, "Recordings", Permissions.audio(context)) {
@@ -129,6 +133,9 @@ class SyncOrchestrator(
 
     private companion object {
         const val TAG = "LifeCache"
+        const val KEY_MEDIA_VERSION = "media_ingest_version"
+        /** Bump when MediaStoreIngestor's output changes. 2 = received chat images marked. */
+        const val MEDIA_INGEST_VERSION = 2
         const val FAILED = -1
         const val NOT_ALLOWED = -2
         const val DAY_MS = 24 * 3_600_000L

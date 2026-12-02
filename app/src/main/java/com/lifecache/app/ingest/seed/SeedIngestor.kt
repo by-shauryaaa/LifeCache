@@ -30,7 +30,9 @@ class SeedIngestor(
     ): Boolean {
         val anchor = SeedParser.anchorThursday(today)
         val seededFor = prefs.getString(KEY_ANCHOR, null)
-        if (!force && seededFor == anchor.toString()) return false
+        // Also re-seed if the demo rows are gone (e.g. a destructive schema upgrade wiped them).
+        val present = db.observationDao().count(Dataset.DEMO) > 0
+        if (!force && present && seededFor == anchor.toString()) return false
 
         val places = SeedParser.parsePlaces(readAsset("seed/places.json"))
         val labels = places.associate { it.id to it.label }

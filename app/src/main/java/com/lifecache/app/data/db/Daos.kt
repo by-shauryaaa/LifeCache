@@ -40,6 +40,9 @@ interface ObservationDao {
     @Query("DELETE FROM observation WHERE dataset = :dataset")
     suspend fun deleteDataset(dataset: Dataset)
 
+    @Query("SELECT COUNT(*) FROM observation WHERE dataset = :dataset")
+    suspend fun count(dataset: Dataset): Int
+
     /** IDs of one source's rows in a time range, e.g. stay points about to be recomputed. */
     @Query("SELECT id FROM observation WHERE dataset = :dataset AND source = :source AND startTime >= :from AND startTime < :to")
     suspend fun idsInRange(dataset: Dataset, source: Source, from: Long, to: Long): List<String>

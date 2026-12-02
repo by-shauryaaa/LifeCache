@@ -53,7 +53,9 @@ class MediaStoreIngestor(private val context: Context) {
                     val name = c.getString(nameCol) ?: "Image"
                     val where = "${c.getString(pathCol).orEmpty()} ${c.getString(bucketCol).orEmpty()}"
                     val isScreenshot = where.contains("screenshot", ignoreCase = true)
-                    val exif = if (isScreenshot) null else readExif(uri, canReadGps, zone)
+                    // Images that arrived in a chat (EXIF stripped) say nothing about where YOU were.
+                    val isReceived = !isScreenshot && (where.contains("whatsapp", ignoreCase = true) || RECEIVED_NAME.matches(name))
+                    val exif = if (isScreenshot || isReceived) null else readExif(uri, canReadGps, zone)
 
                     val takenMs = c.getLong(takenCol).takeIf { it > 0 }
                     val modifiedMs = c.getLong(modCol) * 1000 // seconds -> millis
@@ -77,10 +79,21 @@ class MediaStoreIngestor(private val context: Context) {
                         accuracyM = null,
                         placeId = place?.id,
                         title = name,
-                        text = if (isScreenshot) "Screenshot" else if (exif?.latLng != null) "Photo with location" else "Photo",
+                        text = when {
+                            isScreenshot -> "Screenshot"
+                            isReceived -> RECEIVED_TEXT
+                            exif?.latLng != null -> "Photo with location"
+                            else -> "Photo"
+                        },
                         appCategory = null,
                         sourceUri = uri.toString(),
-                        reliability = if (exif?.latLng != null) 0.85 else 0.65, // GUIDE §10.3
+                        // GUIDE §10.3: 0.85 with GPS, 0.65 without. A received image only proves the
+                        // phone got a file, so it's weak evidence (deviation, see PROGRESS).
+                        reliability = when {
+                            isReceived -> RECEIVED_RELIABILITY
+                            exif?.latLng != null -> 0.85
+                            else -> 0.65
+                        },
                     )
                 }.onFailure { Log.w(TAG, "Skipped one image", it) }
             }
@@ -175,8 +188,12 @@ class MediaStoreIngestor(private val context: Context) {
         }.getOrNull()
     }
 
-    private companion object {
-        const val TAG = "LifeCache"
-        val EXIF_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
+    companion object {
+        /** Marks images received in a chat; the engine must not treat them as "I was here". */
+        const val RECEIVED_TEXT = "Received image (chat)"
+        const val RECEIVED_RELIABILITY = 0.30
+        private val RECEIVED_NAME = Regex("""IMG-\d{8}-WA\d+.*""", RegexOption.IGNORE_CASE)
+        private const val TAG = "LifeCache"
+        private val EXIF_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
     }
 }
