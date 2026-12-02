@@ -38,7 +38,24 @@ class LocationIngestor(private val db: LifeCacheDatabase) {
         return observations.size
     }
 
+    /**
+     * "Name this place" (D2.5): saves a REAL KnownPlace at a stay point and re-labels every
+     * stay point inside it. Places are the only source of names (no Geocoder).
+     */
+    suspend fun namePlace(label: String, lat: Double, lng: Double, radiusM: Double = DEFAULT_RADIUS_M) {
+        val clean = label.trim()
+        require(clean.isNotEmpty())
+        val slug = clean.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        db.knownPlaceDao().upsertAll(
+            listOf(KnownPlaceEntity("REAL:PLACE:$slug", Dataset.REAL, clean, lat, lng, radiusM))
+        )
+        val now = System.currentTimeMillis()
+        rebuild(from = now - RENAME_LOOKBACK_MS, to = now + 1)
+    }
+
     companion object {
+        const val DEFAULT_RADIUS_M = 150.0
+        private const val RENAME_LOOKBACK_MS = 30 * 24 * 3_600_000L
         const val RELIABILITY = 0.80 // GUIDE §10.3: stay point
 
         /** The KnownPlace whose circle contains the point (closest centre wins). */

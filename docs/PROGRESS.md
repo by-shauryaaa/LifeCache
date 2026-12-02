@@ -142,7 +142,7 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
 
 - **[00:03] [AGY]** : Removed `docs/PLAN.md` and `docs/reviewer_1.md` as requested, ran `./gradlew testDebugUnitTest`, committed pending icon & docs changes, and pushed to `origin/main`.
 
-- **[00:45] [CC]** : Day 2 started. Reordered it because it's already Thursday: location is the only source that can't be read back later, so the tracker comes first. Photos, calendar and app usage can still be ingested afterwards.
+- **[00:24] [CC]** : Day 2 started. Reordered it because it's already Thursday: location is the only source that can't be read back later, so the tracker comes first. Photos, calendar and app usage can still be ingested afterwards.
   - **Database is now version 2** and has a new `location_sample` table holding every raw tracker fix. This is a deviation from GUIDE §8: stay points get recomputed from the raw fixes, so the detector and place names can be fixed after Thursday without losing anything. Destructive migration now applies **only from v1** (demo-only data). From v2 on, a schema change without a real Migration makes Room crash instead of silently wiping real data.
   - **D2.5 Location tracker** (`ingest/location/`):
     - It's a foreground service of type location, using the platform `LocationManager`. GPS every 30 s, plus the **network provider** every 60 s. The network provider is a deviation: GUIDE said GPS only, but GPS gets no fix indoors (the presentation room). It's still the platform API, not Play services, and the app still has no INTERNET permission.
@@ -154,3 +154,20 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
   - Sources screen: a Start/Stop tracking button, the saved-fix count and last fix time, and "Build stay points".
   - Tests: new `StayPointsTest` (4 tests). All 9 unit tests pass and the debug build succeeds.
   - Not installed yet, because the phone isn't connected.
+
+- **[00:31] [CC]** : The rest of Day 2 ingestion is written and builds. Not tested on the phone yet, because it isn't connected.
+  - **D2.2 Photos, screenshots, recordings** (`MediaStoreIngestor`). Reads metadata only, never pixels or audio.
+    - `setRequireOriginal` is wrapped in try/catch.
+    - Time comes from EXIF `DateTimeOriginal` (using the EXIF offset if there is one), then `DATE_TAKEN` in ms, then `DATE_MODIFIED` in seconds ×1000.
+    - A screenshot is anything with "screenshot" in its path. Photos with EXIF GPS snap to a REAL place.
+    - Recordings: files under a "record"/"voice" path, or anything that isn't music. Start time = the file's modified time minus its duration.
+    - Incremental by a DATE_MODIFIED watermark. The first sync looks back 14 days.
+  - **D2.3 Calendar** (`CalendarIngestor`). Uses the Instances table, so repeating events work. All-day events are skipped. The location text is matched to REAL KnownPlace labels. Each sync re-reads the window from 14 days back to 7 days ahead and replaces it, because events get edited.
+  - **D2.4 App usage** (pure-Kotlin `UsageSessions` + `UsageIngestor`).
+    - Sessions come from `queryEvents` RESUMED/PAUSED pairs. A missing pause is closed by the next app or by screen-off/lock.
+    - The same app paused and resumed within 15 s counts as one session. Sessions under 5 s are dropped. The launcher, system UI and LifeCache itself are ignored.
+    - A hard-coded package→category map covers PowerPoint/Slides, WhatsApp/Telegram and others. Each sync re-reads from 2 h before the last sync (at most 7 days back), so a session still open at sync time gets completed later.
+  - **D2.6 SyncOrchestrator.** Runs on "Sync now" and every time the app comes back to the screen. Sources run one by one and one failure doesn't stop the rest. **A source without permission is skipped and its watermark doesn't move,** so granting later still reads the full 14 days. (Caught this before committing.)
+  - **D2.5 "Name this place."** Sources lists the newest unnamed stay points. Naming one saves a REAL KnownPlace (150 m radius) and re-labels all stay points from the last 30 days.
+  - **D2.7 Sources screen:** Sync now with last sync time and a per-source summary, tracking, unnamed places, and counts. Per-source on/off toggles are not done yet.
+  - Tests: new `UsageSessionsTest` (4 tests). **All 13 unit tests pass.** Checked with `aapt2 dump permissions`: still no INTERNET.

@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,7 +63,10 @@ fun SourcesScreen(onBack: () -> Unit) {
             }
             HorizontalDivider(color = c.outline)
 
+            SyncSection()
+            HorizontalDivider(color = c.outline)
             TrackingSection(onStatus = { status = it })
+            UnnamedPlacesSection(onStatus = { status = it })
             HorizontalDivider(color = c.outline)
 
             Text("Evidence by source", style = LcTheme.type.label, color = c.textMuted)
@@ -91,7 +95,7 @@ fun SourcesScreen(onBack: () -> Unit) {
                 }) { Text("Reload demo data") }
             }
             Text(
-                "Sync now and Import AI model arrive later in the build.",
+                "Import AI model arrives later in the build.",
                 style = LcTheme.type.bodyMuted, color = c.textMuted,
             )
             status?.let { Text(it, style = LcTheme.type.bodyMuted, color = c.evidence) }
@@ -144,5 +148,61 @@ private fun TrackingSection(onStatus: (String) -> Unit) {
                 onStatus("$n stay points in the last 2 days. Turn Demo mode off to see them on the timeline.")
             }
         }) { Text("Build stay points") }
+    }
+}
+
+/** "Sync now" + when it last ran and what it found (D2.6, D2.7). */
+@Composable
+private fun SyncSection() {
+    val container = appContainer()
+    val st by container.syncOrchestrator.status.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val c = LcTheme.colors
+    Text("This phone's data", style = LcTheme.type.title, color = c.text)
+    Text(
+        when {
+            st.running -> "Syncing…"
+            st.lastSync != null -> "Last sync ${Fmt.time(st.lastSync!!)} · ${st.summary.orEmpty()}"
+            else -> "Not synced yet. Allow permissions first, then sync."
+        },
+        style = LcTheme.type.bodyMuted, color = c.textMuted,
+    )
+    Button(enabled = !st.running, onClick = {
+        scope.launch { withContext(Dispatchers.IO) { container.syncOrchestrator.syncNow() } }
+    }) { Text("Sync now") }
+}
+
+/** "Name this place": unnamed stay points, newest first. Naming one re-labels all stays inside it. */
+@Composable
+private fun UnnamedPlacesSection(onStatus: (String) -> Unit) {
+    val container = appContainer()
+    val unnamed by container.database.observationDao().observeUnnamedStays(5).collectAsStateWithLifecycle(emptyList())
+    if (unnamed.isEmpty()) return
+    val scope = rememberCoroutineScope()
+    val c = LcTheme.colors
+    Text("Name these places", style = LcTheme.type.label, color = c.textMuted)
+    Text(
+        "Use the exact name your calendar events use (e.g. the room or building), so they can be matched.",
+        style = LcTheme.type.bodyMuted, color = c.textMuted,
+    )
+    unnamed.forEach { stay ->
+        var name by remember(stay.id) { mutableStateOf("") }
+        Text(
+            "${Fmt.day(stay.dayKey)} · ${Fmt.range(stay.startTime, stay.endTime)}",
+            style = LcTheme.type.body, color = c.text,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LcTheme.spacing.sm)) {
+            OutlinedTextField(
+                value = name, onValueChange = { name = it }, singleLine = true,
+                placeholder = { Text("e.g. Hostel") }, modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(enabled = name.isNotBlank() && stay.lat != null, onClick = {
+                val label = name
+                scope.launch {
+                    withContext(Dispatchers.IO) { container.locationIngestor.namePlace(label, stay.lat!!, stay.lng!!) }
+                    onStatus("Saved \"$label\".")
+                }
+            }) { Text("Save") }
+        }
     }
 }

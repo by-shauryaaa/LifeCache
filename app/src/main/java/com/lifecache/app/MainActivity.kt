@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lifecache.app.designsystem.LifeCacheTheme
 import com.lifecache.app.ui.navigation.AppNavHost
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,5 +18,12 @@ class MainActivity : ComponentActivity() {
                 AppNavHost()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // GUIDE D2.6: sync REAL data whenever the app comes back. Incremental, so it's cheap.
+        val container = (application as LifeCacheApp).container
+        container.appScope.launch { container.syncOrchestrator.syncNow() }
     }
 }

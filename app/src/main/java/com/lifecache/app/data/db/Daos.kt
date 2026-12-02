@@ -44,6 +44,10 @@ interface ObservationDao {
     @Query("SELECT id FROM observation WHERE dataset = :dataset AND source = :source AND startTime >= :from AND startTime < :to")
     suspend fun idsInRange(dataset: Dataset, source: Source, from: Long, to: Long): List<String>
 
+    /** Stay points not inside any named place yet, newest first ("Name this place"). */
+    @Query("SELECT * FROM observation WHERE dataset = 'REAL' AND source = 'LOCATION' AND placeId IS NULL ORDER BY startTime DESC LIMIT :limit")
+    fun observeUnnamedStays(limit: Int): Flow<List<ObservationEntity>>
+
     @Query("DELETE FROM observation WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
 }
