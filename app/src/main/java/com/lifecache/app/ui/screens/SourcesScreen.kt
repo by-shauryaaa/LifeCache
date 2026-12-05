@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lifecache.app.ai.LlmModel
+import com.lifecache.app.ai.LlmSmokeTest
 import com.lifecache.app.data.db.Source
 import com.lifecache.app.data.repo.AppSettings
 import com.lifecache.app.designsystem.LcTheme
@@ -122,10 +124,7 @@ fun SourcesScreen(onBack: () -> Unit) {
                     }
                 }) { Text("Reload demo data") }
             }
-            Text(
-                "Import AI model arrives later in the build.",
-                style = LcTheme.type.bodyMuted, color = c.textMuted,
-            )
+            AiModelSection()
             status?.let { Text(it, style = LcTheme.type.bodyMuted, color = c.evidence) }
         }
     }
@@ -237,4 +236,42 @@ private fun UnnamedPlacesSection(onStatus: (String) -> Unit) {
             }) { Text("Save") }
         }
     }
+}
+
+/** D2.9: the on-device model check. Shows whether a model was copied in and runs the go/no-go test. */
+@Composable
+private fun AiModelSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val c = LcTheme.colors
+    val s = LcTheme.spacing
+    val model = remember { LlmModel.find(context) }
+    var running by remember { mutableStateOf<LlmSmokeTest.Backend?>(null) }
+    var report by remember { mutableStateOf<String?>(null) }
+
+    Text("AI model", style = LcTheme.type.label, color = c.textMuted)
+    if (model == null) {
+        Text(
+            "No model yet. Copy the Gemma .task file into the app over adb. The app works fully without it.",
+            style = LcTheme.type.bodyMuted, color = c.textMuted,
+        )
+        return
+    }
+    Text("${model.name} · ${model.length() / 1_048_576} MB", style = LcTheme.type.body, color = c.text)
+    Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+        LlmSmokeTest.Backend.entries.forEach { backend ->
+            OutlinedButton(
+                enabled = running == null,
+                onClick = {
+                    running = backend
+                    report = "Testing ${backend.name}: 3 cold runs, this can take a minute…"
+                    scope.launch {
+                        report = LlmSmokeTest.run(context, backend).report()
+                        running = null
+                    }
+                },
+            ) { Text("Test ${backend.name}") }
+        }
+    }
+    report?.let { Text(it, style = LcTheme.type.mono, color = c.text) }
 }
