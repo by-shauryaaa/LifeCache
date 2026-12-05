@@ -230,5 +230,11 @@ fun inferenceTitle(kind: String) = when (kind) {
     InferenceRules.PRESENTING -> "Likely presenting"
     InferenceRules.SHARED_DOCUMENT -> "Likely shared a document"
     InferenceRules.TRAVEL -> "Travel"
+    InferenceRules.PAID -> "Likely paid"
+    InferenceRules.RIDE -> "Likely took a ride"
+    InferenceRules.ALARMS -> "Alarms"
+    InferenceRules.CALL -> "Likely on a call"
+    InferenceRules.JOINED_ONLINE -> "Likely joined online"
+    InferenceRules.UP_LATE -> "Up late"
     else -> kind.lowercase().replaceFirstChar { it.uppercase() }
 }

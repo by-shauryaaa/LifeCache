@@ -46,11 +46,18 @@ object InferenceRules {
     const val PRESENTING = "PRESENTING"
     const val SHARED_DOCUMENT = "SHARED_DOCUMENT"
     const val TRAVEL = "TRAVEL"
+    const val PAID = "PAID"
+    const val RIDE = "RIDE"
+    const val ALARMS = "ALARMS"
+    const val CALL = "CALL"
+    const val JOINED_ONLINE = "JOINED_ONLINE"
+    const val UP_LATE = "UP_LATE"
 
     private val TALK = Regex("present|talk|seminar|pitch|demo|viva|lecture|speech|defen[cs]e", RegexOption.IGNORE_CASE)
 
     fun all(f: DayFacts): List<InferenceDraft> =
-        presenceFill(f) + attendance(f) + presenting(f) + sharedDocument(f) + travel(f)
+        presenceFill(f) + attendance(f) + presenting(f) + sharedDocument(f) + travel(f) +
+            paidFor(f) + ride(f) + alarms(f) + call(f) + joinedOnline(f) + upLate(f)
 
     /** R1: no fixes for a while, but the same place before and after → likely still there. */
     fun presenceFill(f: DayFacts): List<InferenceDraft> {
@@ -105,7 +112,7 @@ object InferenceRules {
      */
     fun presenting(f: DayFacts): List<InferenceDraft> = f.calendarClusters().mapNotNull { c ->
         val cal = f.anchorOf(c)
-        val slides = f.apps(AppCategory.SLIDES).filter { Facts.span(it).overlaps(c.span) }
+        val slides = f.apps(AppCategory.SLIDES).filter { Facts.span(it).overlaps(c.span) && Aligner.end(it) - it.startTime >= C.PRESENTING_SLIDES_MIN_MS }
         val audio = f.obs.filter { it.source == Source.AUDIO && Facts.span(it).overlaps(c.span) }
         if (audio.isEmpty()) return@mapNotNull null
         val longAudio = audio.filter { Aligner.end(it) - it.startTime >= C.PRESENTING_MIN_AUDIO_MS }
@@ -132,17 +139,23 @@ object InferenceRules {
         )
     }
 
-    /** R4: a chat/mail app opened ≤ 5 min after a slides/docs app closed, at an anchored event → likely shared it. */
+    /**
+     * R4: likely shared a document. Only when the docs/slides app was really used (≥ 2 min), a
+     * chat/mail app opened ≤ 3 min after it closed, it happened in a calendar slot or a located
+     * visit, and the chat app wasn't already open just before the document (that's app-hopping).
+     */
     fun sharedDocument(f: DayFacts): List<InferenceDraft> {
-        val docs = f.apps(AppCategory.SLIDES, AppCategory.DOCS)
+        val docs = f.apps(AppCategory.SLIDES, AppCategory.DOCS).filter { Aligner.end(it) - it.startTime >= C.SHARE_DOC_MIN_MS }
         val chats = f.apps(AppCategory.MESSAGING, AppCategory.MAIL)
         return docs.mapNotNull { d ->
             val closed = Aligner.end(d)
             val chat = chats.firstOrNull { it.startTime in (closed - C.MIN)..(closed + C.SHARE_WINDOW_MS) } ?: return@mapNotNull null
-            val anchored = f.clusters.filter { it.kind == Kind.CALENDAR || it.kind == Kind.STAY || it.kind == Kind.PHOTOS }
-            // The event the document app itself belongs to; else one it was open during or just after.
+            val hopping = chats.any { it.title == chat.title && it.id != chat.id && Aligner.end(it) in (d.startTime - C.SHARE_HOPPING_MS)..d.startTime }
+            if (hopping) return@mapNotNull null
+            val anchored = f.clusters.filter { it.kind == Kind.CALENDAR || (it.kind == Kind.STAY || it.kind == Kind.PHOTOS) && it.locationBacked }
+            // The event the document app itself belongs to; else a slot or visit it closed during.
             val event = anchored.firstOrNull { c -> c.members.any { it.id == d.id } }
-                ?: anchored.filter { closed in it.start..(it.end + C.SHARE_AFTER_EVENT_MS) }.maxByOrNull { if (it.kind == Kind.CALENDAR) 1 else 0 }
+                ?: anchored.filter { closed in it.start..it.end }.maxByOrNull { if (it.kind == Kind.CALENDAR) 1 else 0 }
                 ?: return@mapNotNull null
             val gapMin = maxOf(0L, chat.startTime - closed)
             InferenceDraft(
@@ -166,13 +179,159 @@ object InferenceRules {
         if (d < C.TRAVEL_MIN_M) return@mapNotNull null
         val from = Facts.placeLabel(a.placeId, f.places) ?: "an unnamed place"
         val to = Facts.placeLabel(b.placeId, f.places) ?: "an unnamed place"
+        // R12: a navigation or ride app open on the way supports it.
+        val onTheWay = f.apps(AppCategory.NAVIGATION, AppCategory.RIDE).filter { Facts.span(it).overlaps(gap) }
+        val apps = onTheWay.map { it.title }.distinct()
         InferenceDraft(
-            kind = TRAVEL, ruleId = "R5_TRAVEL", start = gap.start, end = gap.end, confidence = C.TRAVEL_CONFIDENCE,
-            explanation = "Travelled from $from to $to (about ${metres(d)} apart, ${f.clock.minutes(gap.length)}).",
-            sourceIds = listOf(a.stays.last().id, b.stays.first().id),
+            kind = TRAVEL, ruleId = "R5_TRAVEL", start = gap.start, end = gap.end,
+            confidence = if (onTheWay.isEmpty()) C.TRAVEL_CONFIDENCE else minOf(0.85, C.TRAVEL_CONFIDENCE + 0.1),
+            explanation = "Travelled from $from to $to (about ${metres(d)} apart, ${f.clock.minutes(gap.length)})." +
+                (if (apps.isEmpty()) "" else " ${apps.joinToString(" and ")} ${if (apps.size == 1) "was" else "were"} open on the way."),
+            sourceIds = listOf(a.stays.last().id, b.stays.first().id) + onTheWay.map { it.id },
             clusterKey = null,
         )
     }
+
+    /**
+     * The errand app and the payment app after it, if the payment came within 15 min. Skipped when
+     * a different errand app opens right after the payment: it could have paid for either.
+     */
+    private fun paidPair(f: DayFacts, c: Cluster, errands: Set<AppCategory>): Pair<ObservationEntity, ObservationEntity>? {
+        val items = c.members.filter { it.source == Source.APP_USAGE }
+        for (p in items.filter { it.appCategory == AppCategory.PAYMENT }) {
+            val e = items.filter { it.appCategory in errands && it.startTime <= p.startTime && p.startTime - Aligner.end(it) <= C.PAID_WINDOW_MS }
+                .maxByOrNull { it.startTime } ?: continue
+            val ambiguous = f.obs.any { o ->
+                o.source == Source.APP_USAGE && o.title != e.title && o.title != p.title && (
+                    // another errand right after the payment: it could have paid for that instead
+                    (o.appCategory in AppPurposes.ERRANDS && o.startTime in p.startTime..(Aligner.end(p) + C.PAID_AMBIGUOUS_MS)) ||
+                        // something else purposeful in between: the payment is no longer "right after"
+                        (o.appCategory !in AppPurposes.BACKGROUND && o.startTime in Aligner.end(e)..p.startTime)
+                    )
+            }
+            if (ambiguous) continue
+            return e to p
+        }
+        return null
+    }
+
+    /** R6: a laundry/vending/food/shopping app, then a payment app within 15 min → likely paid for it. */
+    fun paidFor(f: DayFacts): List<InferenceDraft> = f.clusters.filter { it.kind == Kind.PURPOSE && it.purpose in PAYABLE }.mapNotNull { c ->
+        val (e, p) = paidPair(f, c, PAYABLE) ?: return@mapNotNull null
+        val words = (e.title + " " + e.sourceUri).lowercase()
+        val what = when (e.appCategory) {
+            AppCategory.SERVICE -> when {
+                "laundry" in words || "wash" in words -> "paid for laundry (${e.title})"
+                "vend" in words -> "paid at a vending machine (${e.title})"
+                else -> "paid for ${e.title}"
+            }
+            AppCategory.FOOD -> "ordered food on ${e.title}"
+            else -> "bought something on ${e.title}"
+        }
+        val after = maxOf(0L, p.startTime - Aligner.end(e))
+        InferenceDraft(
+            kind = PAID, ruleId = "R6_PAID_FOR", start = e.startTime, end = Aligner.end(p), confidence = C.PAID_CONFIDENCE,
+            explanation = "Likely $what via ${p.title}: ${p.title} opened ${f.clock.minutes(after)} after ${e.title}, at ${f.clock.t(p.startTime)}. " +
+                "Only the app switch is known, not the amount.",
+            sourceIds = listOf(e.id, p.id),
+            clusterKey = c.key,
+        )
+    }
+
+    /** R7: a ride app plus a payment after it, or a change of place soon after → likely took a ride. */
+    fun ride(f: DayFacts): List<InferenceDraft> = f.clusters.filter { it.kind == Kind.PURPOSE && it.purpose == AppCategory.RIDE }.mapNotNull { c ->
+        val rideApps = c.members.filter { it.appCategory == AppCategory.RIDE }
+        val app = rideApps.first()
+        val paid = paidPair(f, c, setOf(AppCategory.RIDE))
+        val window = Span(c.start, c.end + C.RIDE_MOVE_WINDOW_MS)
+        val moved = f.visits.zipWithNext().firstOrNull { (a, b) ->
+            Span(a.end, b.start).overlaps(window) && !Clusterer.samePlace(a.stays.last(), b.stays.first())
+        }
+        val conf = when {
+            paid != null && moved != null -> C.RIDE_BOTH_CONFIDENCE
+            moved != null -> C.RIDE_MOVED_CONFIDENCE
+            paid != null -> C.RIDE_PAID_CONFIDENCE
+            else -> return@mapNotNull null // opening the app alone may just be checking prices
+        }
+        val why = buildList {
+            add("${app.title} open ${f.clock.range(app.startTime, Aligner.end(rideApps.last()))}")
+            paid?.let { add("${it.second.title} opened at ${f.clock.t(it.second.startTime)}") }
+            moved?.let { (a, b) ->
+                val to = Facts.placeLabel(b.placeId, f.places)
+                add("you left ${Facts.placeLabel(a.placeId, f.places) ?: "where you were"} at ${f.clock.t(a.end)}" + (to?.let { " and reached $it" } ?: ""))
+            }
+        }
+        InferenceDraft(
+            kind = RIDE, ruleId = "R7_RIDE", start = c.start, end = c.end, confidence = conf,
+            explanation = "Likely took a ${app.title} ride: ${why.joinToString(", ")}.",
+            sourceIds = rideApps.map { it.id } + listOfNotNull(paid?.second?.id) +
+                listOfNotNull(moved?.first?.stays?.last()?.id, moved?.second?.stays?.first()?.id),
+            clusterKey = c.key,
+        )
+    }
+
+    /** R8: two or more Clock opens in the morning (snoozes up to an hour apart) → alarms, likely up by the last one. */
+    fun alarms(f: DayFacts): List<InferenceDraft> = f.clusters.filter { it.kind == Kind.PURPOSE && it.purpose == AppCategory.ALARM }.mapNotNull { c ->
+        val opens = c.members.filter { it.appCategory == AppCategory.ALARM }
+        if (opens.size < 2) return@mapNotNull null
+        InferenceDraft(
+            kind = ALARMS, ruleId = "R8_ALARMS", start = c.start, end = c.end, confidence = C.ALARM_CONFIDENCE,
+            explanation = "Alarms ${f.clock.range(c.start, c.end)}, likely up around ${f.clock.t(c.end)}: " +
+                "${opens.first().title} was opened ${opens.size} times that morning.",
+            sourceIds = opens.map { it.id },
+            clusterKey = c.key,
+        )
+    }
+
+    /** R9: the dialer in front for a minute or more → likely on a call. */
+    fun call(f: DayFacts): List<InferenceDraft> = f.clusters.filter { it.kind == Kind.PURPOSE && it.purpose == AppCategory.CALLS }.map { c ->
+        val minutes = c.members.sumOf { Aligner.end(it) - it.startTime }
+        InferenceDraft(
+            kind = CALL, ruleId = "R9_CALL", start = c.start, end = c.end, confidence = C.CALL_CONFIDENCE,
+            explanation = "Likely on a call for about ${f.clock.minutes(minutes)}: ${c.members.first().title} was open ${f.clock.range(c.start, c.end)}. " +
+                "Who you spoke to is not recorded.",
+            sourceIds = c.members.map { it.id },
+            clusterKey = c.key,
+        )
+    }
+
+    /** R10: a meeting app open during a calendar slot → likely joined it online. */
+    fun joinedOnline(f: DayFacts): List<InferenceDraft> = f.calendarClusters().mapNotNull { c ->
+        val meet = c.members.filter { it.appCategory == AppCategory.MEETING }
+        if (meet.isEmpty()) return@mapNotNull null
+        val cal = f.anchorOf(c)
+        InferenceDraft(
+            kind = JOINED_ONLINE, ruleId = "R10_JOINED_ONLINE", start = c.start, end = c.end, confidence = C.MEETING_CONFIDENCE,
+            explanation = "Likely joined ${cal.title} online: ${meet.first().title} was open ${f.clock.range(meet.first().startTime, Aligner.end(meet.last()))} during the slot.",
+            sourceIds = listOf(cal.id) + meet.map { it.id },
+            clusterKey = c.key,
+        )
+    }
+
+    /** R11: 20+ min of phone use between 00:30 and 05:00 → up late on the phone. */
+    fun upLate(f: DayFacts): List<InferenceDraft> {
+        val late = f.obs.filter { o ->
+            if (o.source != Source.APP_USAGE) return@filter false
+            val t = java.time.Instant.ofEpochMilli(o.startTime).atZone(f.clock.zone)
+            val min = t.hour * 60 + t.minute
+            min >= C.LATE_FROM_MIN && t.hour < C.LATE_TO_H
+        }
+        val total = late.sumOf { Aligner.end(it) - it.startTime }
+        if (total < C.LATE_MIN_MS) return emptyList()
+        val last = late.maxOf { Aligner.end(it) }
+        val top = late.groupBy { it.title }.mapValues { (_, v) -> v.sumOf { Aligner.end(it) - it.startTime } }
+            .entries.sortedByDescending { it.value }.take(2).map { it.key }
+        return listOf(
+            InferenceDraft(
+                kind = UP_LATE, ruleId = "R11_UP_LATE", start = late.first().startTime, end = last, confidence = C.LATE_CONFIDENCE,
+                explanation = "Up late on the phone until ${f.clock.t(last)}: ${f.clock.minutes(total)} of use after 00:30, mostly ${top.joinToString(" and ")}.",
+                sourceIds = late.map { it.id },
+                clusterKey = null,
+            ),
+        )
+    }
+
+    private val PAYABLE = setOf(AppCategory.SERVICE, AppCategory.FOOD, AppCategory.SHOPPING)
 
     private fun bestCluster(f: DayFacts, s: Span): Cluster? =
         f.clusters.filter { it.span.overlaps(s) }.maxWithOrNull(

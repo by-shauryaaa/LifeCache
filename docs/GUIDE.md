@@ -601,3 +601,112 @@ Mention the checklist IDs (e.g. `D2.4`) in `docs/PROGRESS.md` entries.
 - [ ] **D6.1** Final check **without uninstalling**: install the final build in place, confirm the real Thursday data is still there, Demo mode shows last Thursday, and the model is loaded
 - [ ] **D6.2** Repo made public (if required); README, LICENSE and Release checked
 - [ ] **D6.3** Submission made; final tag `submission`; PROGRESS closed out
+
+## 22. Day 6 scope change (addendum, Sun Dec 6)
+
+Added on Sun Dec 6, 01:30, after the DEV's review of the Day 4 build on real data. Only this section was added; §1–§21 are unchanged. Where this section disagrees with them, it wins.
+
+### 22.1 Why
+On real days the app reads like a list. Most apps fall into `OTHER` (laundry, payment, clock and ride apps). Grouping uses only time and place. Two of the five rules (R3, R4) were written for the demo story and misfire on real days: Drive followed by WhatsApp became "likely shared a document". Photos are never shown. Gemma is NO-GO (D2.9) and no other LLM will be tried, so the fix is a broader deterministic engine. It stays explainable: every conclusion is a named rule with its evidence.
+
+### 22.2 Deadline and submission
+- Hard deadline: **Dec 6, 23:59**. Internal cutoff: **18:00**. After that, only the DEV's submission work.
+- The DEV sleeps 5–6 hours during the day. The polished design arrives by **12:00**.
+- Submission form (SNH'26) needs:
+  - Problem Statement, Proposed Solution and Technologies Used text
+  - a Google Drive link to the PPT/PDF in the hackathon's format
+  - the public GitHub repo with README, MIT LICENSE, signed release APK and proof that `INTERNET` is absent
+  - a demo video, 5 minutes max
+- README, LICENSE, release APK, the perf number and PPT/demo prep are **protected time**. Features don't eat into them.
+
+### 22.3 Approved scope (D6.A–D6.E)
+- [ ] **D6.A App purposes.**
+  - New `AppCategory` values: PAYMENT, RIDE, FOOD, SHOPPING, SERVICE (laundry, vending, utilities), NAVIGATION, ALARM, CALLS, MEETING, MUSIC, FITNESS, SYSTEM.
+  - A package map covering common Indian and everyday apps. Examples:
+    - UPI and payments: slice, PhonePe, Paytm, GPay, MobiKwik, Wallet
+    - rides: Rapido, Uber, Ola, metro apps
+    - food: Swiggy, Zomato, Blinkit, Burger King
+    - shopping: Amazon, Flipkart, Myntra, AJIO
+    - service: Laundry Crew, Justvend
+    - other: Clock, dialer, Meet/Zoom
+  - Unknown packages fall back to Android's own app category.
+  - SYSTEM apps are dropped by the engine: captive portal, IntentResolver, Play services, launcher and settings noise.
+  - Stored as the enum name (TEXT), so there's no schema change.
+  - **Re-categorising saved rows:** `GraphRebuilder` only rewrites generated rows, and `engine/` can't call `ApplicationInfo`. So one pure-Kotlin resolver, `engine/AppPurposes.categoryOf(sourceUri, title, stored)`, decides in this order: package map → stored value if it isn't OTHER (the old map or the ingest-time `ApplicationInfo` fallback) → package/title keywords → OTHER.
+    - `Reconstructor.buildDay` applies it before clustering and drops SYSTEM apps.
+    - On the engine-version bump, `GraphRebuilder.ensureCurrent()` writes it back to `observation.appCategory`, so the narrator and UI agree. It never replaces a stored value with OTHER.
+    - `UsageIngestor` uses the same resolver.
+- [ ] **D6.B Everyday rules, high precision only.** 12 rules in total. Each new or changed rule gets a positive and a negative unit test on synthetic data.
+  - Kept: R1 presence fill, R2 attendance, R5 travel.
+  - **R3 presenting (tightened):** only inside a calendar slot, with a slides app or a talk-like title, as now. Never inferred from app switches alone.
+  - **R4 shared document (tightened):** fires only when all of these hold:
+    - the docs/slides app was used ≥ 2 min
+    - a chat/mail app opened ≤ 3 min after it closed
+    - it happened inside a calendar slot or a located visit
+    - it isn't part of app-hopping (the chat app wasn't also in use just before the document)
+    - Confidence lowered to 0.50.
+  - **R6 paid for:** a service/food/shopping/ride app, then a payment app within 15 min. Says "Likely paid for laundry (Laundry Crew) via slice", "ordered food", "paid for a ride" or "bought something on AJIO".
+  - **R7 ride:** a ride app plus a payment, or a ride app followed by a location change → "Likely took a Rapido ride". Opening the app alone is not a ride.
+  - **R8 alarms / wake-up:** ≥ 2 Clock sessions within 90 min between 04:00 and 11:00 → "Alarms 07:40–08:30, likely up around 08:30".
+  - **R9 call:** dialer in the foreground ≥ 1 min → "Likely on a call (N min)".
+  - **R10 online meeting:** a meeting app during a calendar slot → "Likely joined online". This also counts toward that slot's confidence.
+  - **R11 up late:** ≥ 20 min of phone use after 00:30 → "Up late on the phone until 02:10".
+  - **R12 navigation:** a navigation app used during a travel segment, added as supporting evidence to R5.
+- [ ] **D6.C Group by purpose.**
+  - Leftover phone activity becomes events with a meaning:
+    - an errand: the app plus its payment, e.g. "Laundry · Laundry Crew + slice", "Rapido ride", "Shopping · AJIO, The Souled Store"
+    - "Morning alarms"
+    - "Working on documents" (docs/slides ≥ 10 min)
+  - Background apps (messaging, social, video, browser, music, unknown) never become events on their own. On the timeline they fold into compact "Phone use · Instagram, WhatsApp (45 min)" rows, which have no confidence score.
+  - **Constraint:** folded apps are still observations. They still attach to overlapping calendar slots and stays as evidence, and still feed the contradiction rules, so the Demo ghost event (`GHOST_EVENT`) and all 45 existing tests keep passing.
+- [ ] **D6.D Show photos.**
+  - Real photo and screenshot thumbnails (Coil, `content://` URIs, no network) on:
+    - the Event screen's evidence rows
+    - "Took a photo" lines in Ask answers
+    - a small strip on event cards
+  - Demo photos use a few bundled synthetic sample images.
+- [ ] **D6.E On hold: ML Kit image labels and OCR.** Only if D6.A–D, the design, README/LICENSE/APK and PPT/demo prep are all done with time to spare. It must be the 100% bundled offline model, and `INTERNET` must stay absent.
+
+### 22.4 Dropped and changed items from §21
+- **Dropped:**
+  - D5.2 (AI model import)
+  - D5.3 (WorkManager): the app already syncs on open and on "Sync now"
+  - D4.9 (AI summary)
+  - the llama.cpp / other-LLM try
+- **D5.4:** run the perf test once and report the real number honestly in the README. No tuning to hit 200 ms.
+- **D4.8 + D5.1:** apply the DEV's polished design after 12:00.
+- **D6.1:** there is no model to check.
+- The original Day 6 rule, "no new features", is replaced by this section until 18:00.
+
+### 22.5 Acceptance checks
+- `./gradlew testDebugUnitTest` passes: the 45 existing tests plus the new rule tests.
+- A local harness (`RealDataHarness`, skipped unless `LIFECACHE_REAL_DIR` points at a TSV export outside the repo) runs the engine on the DEV's backed-up database. On those real days:
+  - no ACTIVITY event longer than 2 hours
+  - the laundry → payment, ride → payment and vending → payment pairs each give an R6 inference
+  - the morning Clock clusters give R8
+  - every R4 that fires is listed and checked by hand
+- **Privacy:** nothing from `backup/` or the export is ever committed. Tests use synthetic data only.
+- The app builds and installs in place (`adb install -r`, DB backed up first), and the DEV checks a real day on the phone.
+
+### 22.6 Order of work (Sun Dec 6)
+1. **01:30–08:00 (CC, DEV asleep):** D6.A → D6.B → D6.C → harness check on the backup → D6.D. Each step is committed when its tests pass.
+2. **DEV awake:** install on the phone, check real days and the Demo example question. Tag `demo-ready-day4` + `demo-ready-day6-engine`, push.
+3. **12:00–15:00:** apply the design (D4.8 + D5.1).
+4. **15:00–16:30:**
+   - D5.4 perf number
+   - D5.5 README
+   - D5.6 LICENSE, signed release APK, `apkanalyzer` no-INTERNET proof, GitHub Release
+5. **16:30–18:00:**
+   - drafts of the Problem / Solution / Technologies text
+   - PPT outline in the hackathon format
+   - demo-video script and shot list (§19 updated)
+   - D6.1 final in-place install check
+6. **After 18:00 (DEV):** record the video, finish the PPT and upload it to Drive, make the repo public, submit, tag `submission`.
+
+**Cut order if behind:**
+1. D6.D demo sample images
+2. R11, R12
+3. the phone-use rows' polish
+4. D6.D card strips (keep the Event-screen thumbnails)
+
+**Never cut:** README, LICENSE, release APK, no-INTERNET proof, the 45 tests passing.

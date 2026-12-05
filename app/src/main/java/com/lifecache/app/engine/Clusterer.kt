@@ -5,6 +5,8 @@ import com.lifecache.app.data.db.KnownPlaceEntity
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
 import com.lifecache.app.engine.EngineConfig as C
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * D3.3 Cluster (GUIDE §10.2), two passes:
@@ -12,11 +14,14 @@ import com.lifecache.app.engine.EngineConfig as C
  *     A calendar slot cuts a hole in a stay only when the stay agrees with the slot's place, so a
  *     "Lab session" while you sat in the hostel doesn't swallow the hostel visit (ghost event).
  *  2. Attach: everything without its own anchor joins the anchor it overlaps most, preferring
- *     anchors backed by location. Own photos with GPS that fit no anchor become their own visit;
- *     the rest is grouped by time gap alone.
+ *     anchors backed by location. Own photos with GPS that fit no anchor become their own visit.
+ *  3. Purpose (GUIDE §22.3 D6.C): apps used to get something done (laundry, a ride, a payment,
+ *     morning alarms, a call) become their own events even inside a visit. Leftover background
+ *     apps (chat, social, video...) become "Phone use" rows, never events of their own; inside a
+ *     calendar slot or a visit they stay attached there as evidence (the ghost-event rule needs them).
  */
 object Clusterer {
-    enum class Kind { STAY, CALENDAR, PHOTOS, ACTIVITY }
+    enum class Kind { STAY, CALENDAR, PHOTOS, ACTIVITY, PURPOSE, PHONE }
 
     data class Cluster(
         /** Deterministic key, used to build the event id. */
@@ -29,6 +34,8 @@ object Clusterer {
         /** The anchor observation (calendar entry, first stay...), always also in [members]. */
         val anchorId: String,
         val members: List<ObservationEntity>,
+        /** For PURPOSE events: what it was for (SERVICE, RIDE, ALARM...). */
+        val purpose: AppCategory? = null,
     ) {
         val span get() = Span(start, end)
         /** True when we know where the user was during it, not just what the calendar said. */
@@ -72,7 +79,11 @@ object Clusterer {
     fun isAnchorCalendar(o: ObservationEntity): Boolean =
         o.source == Source.CALENDAR && calendarSpan(o).length in 1 until C.ALL_DAY_MS
 
-    fun cluster(observations: List<ObservationEntity>, places: Map<String, KnownPlaceEntity>): List<Cluster> {
+    fun cluster(
+        observations: List<ObservationEntity>,
+        places: Map<String, KnownPlaceEntity>,
+        zone: ZoneId = ZoneId.of("UTC"),
+    ): List<Cluster> {
         val obs = Aligner.normalize(observations)
         val visits = visits(obs)
         val calendars = obs.filter(::isAnchorCalendar)
@@ -122,11 +133,17 @@ object Clusterer {
 
         val anchors = (calendarClusters + stayClusters).map { it to it.members.toMutableList() }
         val leftovers = mutableListOf<ObservationEntity>()
+        val purposeful = mutableListOf<ObservationEntity>()
 
         // Pass 2: attach the rest to the best overlapping anchor.
         for (o in obs) {
             if (o.source == Source.LOCATION || isAnchorCalendar(o)) continue
             val w = Aligner.window(o)
+            // Meeting apps during a slot are evidence of joining it; outside one they're a video call.
+            val inSlot = o.appCategory == AppCategory.MEETING && calendarClusters.any { it.span.overlaps(w) }
+            val p = purposeOf(o, zone)
+            // Docs/slides stay with the slot or visit they were used in (presenting, sharing).
+            if (!inSlot && p != null && p != AppCategory.SLIDES && p != AppCategory.DOCS) { purposeful += o; continue }
             val best = anchors
                 .filter { (c, _) -> c.span.overlaps(w) }
                 .sortedWith(
@@ -140,7 +157,135 @@ object Clusterer {
         }
 
         val attached = anchors.map { (c, m) -> c.copy(members = m.sortedWith(compareBy({ it.startTime }, { it.id }))) }
-        return (attached + groupLeftovers(leftovers, places)).sortedWith(compareBy({ it.start }, { it.key }))
+
+        // Pass 3: leftover documents work long enough to mean something joins the purposeful apps.
+        val (docs, rest) = leftovers.partition { it.appCategory == AppCategory.SLIDES || it.appCategory == AppCategory.DOCS }
+        val docRuns = runs(docs, C.PHONE_GAP_MS)
+        val longDocs = docRuns.filter { r -> r.sumOf { Aligner.end(it) - it.startTime } >= C.DOCS_MIN_MS }.flatten()
+        val remaining = rest + (docs - longDocs.toSet())
+        val (apps, media) = remaining.partition { it.source == Source.APP_USAGE }
+        return (attached + purposeEvents(purposeful + longDocs, zone) + phoneUse(apps) + groupLeftovers(media, places))
+            .sortedWith(compareBy({ it.start }, { it.key }))
+    }
+
+    /**
+     * What an app session was for, when it makes an event of its own: errands and payments,
+     * morning alarms, calls of a minute or more, navigation, fitness, video calls. Null for
+     * background use (chat, social, video, browser, music...), which is folded into "Phone use".
+     */
+    fun purposeOf(o: ObservationEntity, zone: ZoneId): AppCategory? {
+        if (o.source != Source.APP_USAGE) return null
+        return when (val c = o.appCategory) {
+            in AppPurposes.ERRANDS, AppCategory.PAYMENT, AppCategory.NAVIGATION, AppCategory.FITNESS, AppCategory.MEETING -> c
+            AppCategory.ALARM -> c.takeIf { hourOf(o.startTime, zone) in C.MORNING_FROM_H until C.MORNING_TO_H }
+            AppCategory.CALLS -> c.takeIf { Aligner.end(o) - o.startTime >= C.CALL_MIN_MS }
+            AppCategory.SLIDES, AppCategory.DOCS -> c
+            else -> null
+        }
+    }
+
+    /** A "Phone use" row: shown compact, with no confidence (GUIDE §22.3 D6.C). */
+    fun isPhoneUse(eventId: String): Boolean = eventId.startsWith("EV:phone:")
+
+    fun hourOf(millis: Long, zone: ZoneId): Int = Instant.ofEpochMilli(millis).atZone(zone).hour
+
+    /** Errands with their payment, alarms, calls...: one event per episode. */
+    private fun purposeEvents(items: List<ObservationEntity>, zone: ZoneId): List<Cluster> {
+        val episodes = mutableListOf<Pair<AppCategory, MutableList<ObservationEntity>>>()
+        fun joins(main: AppCategory, p: AppCategory) = when {
+            p == main -> true
+            // A payment, or the map on the way, belongs to the errand it follows.
+            main in AppPurposes.ERRANDS -> p == AppCategory.PAYMENT || p == AppCategory.NAVIGATION
+            main == AppCategory.SLIDES || main == AppCategory.DOCS -> p == AppCategory.SLIDES || p == AppCategory.DOCS
+            else -> false
+        }
+        for (o in items.sortedWith(compareBy({ it.startTime }, { it.id }))) {
+            val p = purposeOf(o, zone) ?: continue
+            // The latest recent episode this fits, even if a short call came in between.
+            val recent = episodes.indices.reversed().take(3)
+                .filter { i ->
+                    val gap = if (p == AppCategory.ALARM) C.ALARM_GAP_MS else C.EPISODE_GAP_MS
+                    o.startTime - episodes[i].second.maxOf { Aligner.end(it) } <= gap
+                }
+            val target = recent.firstOrNull { joins(episodes[it].first, p) }
+            // A payment followed by the errand it paid for: the errand names the episode.
+            val paidFirst = recent.firstOrNull().takeIf { p in AppPurposes.ERRANDS }
+                ?.takeIf { episodes[it].first == AppCategory.PAYMENT }
+            when {
+                target != null -> episodes[target].second += o
+                paidFirst != null -> episodes[paidFirst] = p to episodes[paidFirst].second.apply { add(o) }
+                else -> episodes += p to mutableListOf(o)
+            }
+        }
+        return episodes.map { (purpose, members) ->
+            Cluster(
+                key = "purpose:${members.first().id}",
+                kind = Kind.PURPOSE,
+                title = purposeTitle(purpose, members),
+                start = members.minOf { it.startTime },
+                end = members.maxOf { Aligner.end(it) },
+                placeId = null,
+                anchorId = members.first().id,
+                members = members,
+                purpose = purpose,
+            )
+        }
+    }
+
+    /** "Laundry · Laundry Crew, slice", "Ride · Rapido, slice", "Morning alarms · Clock". */
+    fun purposeTitle(purpose: AppCategory, members: List<ObservationEntity>): String {
+        val apps = members.map { it.title }.distinct()
+        val words = members.joinToString(" ") { (it.title + " " + it.sourceUri).lowercase() }
+        val what = when (purpose) {
+            AppCategory.SERVICE -> when {
+                "laundry" in words || "wash" in words -> "Laundry"
+                "vend" in words -> "Vending machine"
+                else -> "Service"
+            }
+            AppCategory.FOOD -> "Food order"
+            AppCategory.SHOPPING -> "Shopping"
+            AppCategory.RIDE -> "Ride"
+            AppCategory.PAYMENT -> "Payment"
+            AppCategory.NAVIGATION -> "Directions"
+            AppCategory.ALARM -> if (members.size > 1) "Morning alarms" else "Alarm"
+            AppCategory.CALLS -> "Phone call"
+            AppCategory.FITNESS -> "Fitness"
+            AppCategory.MEETING -> "Video call"
+            AppCategory.SLIDES, AppCategory.DOCS -> "Working on documents"
+            else -> "Activity"
+        }
+        return "$what · ${apps.take(3).joinToString(", ")}${if (apps.size > 3) " +${apps.size - 3}" else ""}"
+    }
+
+    /** Background app use, as "Phone use" rows split where the phone was put down for a while. */
+    private fun phoneUse(apps: List<ObservationEntity>): List<Cluster> = runs(apps, C.PHONE_GAP_MS).map { run ->
+        Cluster(
+            key = "phone:${run.first().id}",
+            kind = Kind.PHONE,
+            title = phoneTitle(run),
+            start = run.minOf { it.startTime },
+            end = run.maxOf { Aligner.end(it) },
+            placeId = null,
+            anchorId = run.first().id,
+            members = run,
+        )
+    }
+
+    /** "Phone use · Instagram, WhatsApp +3": the apps that took the most time first. */
+    fun phoneTitle(run: List<ObservationEntity>): String {
+        val names = run.groupBy { it.title }.mapValues { (_, v) -> v.sumOf { Aligner.end(it) - it.startTime } }
+            .entries.sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key }).map { it.key }
+        return "Phone use · ${names.take(2).joinToString(", ")}${if (names.size > 2) " +${names.size - 2}" else ""}"
+    }
+
+    /** Items split wherever the gap after the previous one is longer than [gap]. */
+    private fun runs(items: List<ObservationEntity>, gap: Long): List<List<ObservationEntity>> {
+        val out = mutableListOf<MutableList<ObservationEntity>>()
+        for (o in items.sortedWith(compareBy({ it.startTime }, { it.id }))) {
+            val last = out.lastOrNull()
+            if (last != null && o.startTime - last.maxOf { Aligner.end(it) } <= gap) last += o else out += mutableListOf(o)
+        }
+        return out
     }
 
     /** Own GPS photos close in time and space become a visit; the rest is grouped by time gap. */
@@ -224,18 +369,23 @@ object Scorer {
     /**
      * Which of an event's evidence counts toward its confidence. Using the phone proves the phone
      * was in use, not that you were at a place or in a meeting: so for a visit no app use counts,
-     * and for a calendar slot only slides/documents apps do. For a stretch of phone use, it all counts.
+     * and for a calendar slot only slides/documents/meeting apps do. For a stretch of phone use, it all counts.
      */
     fun counts(kind: Clusterer.Kind, o: ObservationEntity): Boolean = when {
         o.source != Source.APP_USAGE -> true
-        kind == Clusterer.Kind.ACTIVITY -> true
-        kind == Clusterer.Kind.CALENDAR -> o.appCategory == AppCategory.SLIDES || o.appCategory == AppCategory.DOCS
+        kind == Clusterer.Kind.ACTIVITY || kind == Clusterer.Kind.PURPOSE || kind == Clusterer.Kind.PHONE -> true
+        kind == Clusterer.Kind.CALENDAR -> o.appCategory in SLOT_APPS
         else -> false
     }
+
+    /** Apps that are evidence of taking part in a calendar slot: presenting, notes, joining online. */
+    private val SLOT_APPS = setOf(AppCategory.SLIDES, AppCategory.DOCS, AppCategory.MEETING)
 
     /** The kind of a stored event, recovered from its id and evidence (the UI scores with the same rule). */
     fun kindOf(eventId: String, title: String, start: Long, evidence: List<ObservationEntity>): Clusterer.Kind = when {
         eventId.startsWith("EV:stay:") -> Clusterer.Kind.STAY
+        eventId.startsWith("EV:purpose:") -> Clusterer.Kind.PURPOSE
+        eventId.startsWith("EV:phone:") -> Clusterer.Kind.PHONE
         evidence.any { it.source == Source.CALENDAR && it.startTime == start && it.title == title } -> Clusterer.Kind.CALENDAR
         evidence.any(Facts::isLocated) -> Clusterer.Kind.PHOTOS
         else -> Clusterer.Kind.ACTIVITY

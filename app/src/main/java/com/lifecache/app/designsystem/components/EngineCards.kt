@@ -108,6 +108,25 @@ fun EventCard(
 }
 
 /**
+ * A "Phone use" row (GUIDE §22.3 D6.C): background app use, one quiet line with no confidence,
+ * so a day reads as what you did rather than every app you opened.
+ */
+@Composable
+fun PhoneUseRow(title: String, timeRange: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val c = LcTheme.colors
+    val s = LcTheme.spacing
+    Row(
+        modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = s.sm, vertical = s.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = LcTheme.type.bodyMuted, color = c.textMuted, modifier = Modifier.weight(1f))
+        Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
+    }
+}
+
+/**
  * An INFERENCE (GUIDE §12.2): dashed, tinted border, "Derived from N signals", confidence.
  * Never used for evidence, and EvidenceCard is never used for this.
  */

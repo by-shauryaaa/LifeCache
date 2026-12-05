@@ -57,6 +57,13 @@ interface ObservationDao {
     @Query("DELETE FROM observation WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
 
+    /** Every app session, for re-categorising saved rows when the app map changes (GUIDE §22.3). */
+    @Query("SELECT * FROM observation WHERE source = 'APP_USAGE'")
+    suspend fun appUsage(): List<ObservationEntity>
+
+    @Query("UPDATE observation SET appCategory = :category WHERE id IN (:ids)")
+    suspend fun setAppCategory(ids: List<String>, category: AppCategory)
+
     @Query("SELECT DISTINCT dayKey FROM observation WHERE dataset = :dataset")
     suspend fun dayKeys(dataset: Dataset): List<String>
 

@@ -5,6 +5,7 @@ import com.lifecache.app.data.db.EventEntity
 import com.lifecache.app.data.db.InferenceEntity
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
+import com.lifecache.app.engine.AppPurposes
 import com.lifecache.app.engine.Clusterer
 import com.lifecache.app.engine.InferenceRules
 import com.lifecache.app.engine.Scorer
@@ -55,7 +56,8 @@ object TemplateNarrator {
         val after = ordered.getOrNull(i + 1)?.takeIf { isStay(it) && it.start - event.end in 0..CONTEXT_GAP_MS }
         val scope = listOfNotNull(before, event, after)
 
-        val evidence = scope.flatMap { day.evidenceOf(it.id) }.distinctBy { it.id }.sortedBy { it.startTime }
+        // Same app purposes as the engine, even for rows saved before the purpose map existed.
+        val evidence = scope.flatMap { day.evidenceOf(it.id) }.distinctBy { it.id }.map(AppPurposes::resolve).sortedBy { it.startTime }
         val inferenceIds = scope.flatMap { day.during(it.id) }.toSet()
         val inferences = day.inferences.filter { it.id in inferenceIds }
         val conflicts = day.contradictions.filter { it.id in day.during(event.id) }
@@ -67,10 +69,19 @@ object TemplateNarrator {
         val lines = mutableListOf<Line>()
         lines += stayLines(evidence.filter { it.source == Source.LOCATION }, day, t)
         val rest = evidence.filter { it.source != Source.LOCATION && it.id !in toldByInference }
-        rest.filterNot(::isEveryday).forEach { o ->
+        val (purposefulApps, told) = rest.filterNot { isEveryday(it, zone) }
+            .partition { it.source == Source.APP_USAGE && it.appCategory != AppCategory.SLIDES && it.appCategory != AppCategory.DOCS }
+        told.forEach { o ->
             lines += Line(o.startTime, describe(o, day, t), LineKind.EVIDENCE, listOf(o.id), end = o.endTime)
         }
-        lines += phoneUse(rest.filter(::isEveryday))
+        // An app opened several times in one errand is one line: "Opened slice (payments), 3 times until 13:03".
+        purposefulApps.groupBy { it.title }.values.forEach { same ->
+            val first = same.first()
+            val last = same.maxOf { it.endTime ?: it.startTime }
+            val text = describe(first, day, t) + if (same.size > 1) ", ${same.size} times until ${t(last)}" else ""
+            lines += Line(first.startTime, text, LineKind.EVIDENCE, same.map { it.id }, end = last)
+        }
+        lines += phoneUse(rest.filter { isEveryday(it, zone) })
         inferences.forEach { inf ->
             val at = if (inf.kind == InferenceRules.SHARED_DOCUMENT) day.sourcesOf(inf.id).maxOfOrNull { it.startTime } ?: inf.start else inf.start
             lines += Line(at, firstSentence(inf.explanation), LineKind.INFERENCE, listOf(inf.id), inf.confidence, inf.end)
@@ -93,36 +104,50 @@ object TemplateNarrator {
         )
     }
 
-    /** A whole day (or part of it): its events, plus travel between them. */
+    /**
+     * A whole day (or part of it): its events, plus inferences that stand on their own (travel,
+     * up late) and the everyday ones (paid, ride, alarms...). Phone-use rows only when long enough
+     * to matter, and without a confidence: they are a summary of app use, not a claim.
+     */
     fun day(day: DayData, events: List<EventEntity>, part: DayPart?, zone: ZoneId): Narrative {
         val t = { m: Long -> timeFmt.format(Instant.ofEpochMilli(m).atZone(zone)) }
-        val lines = events.sortedBy { it.start }.map { e ->
+        val shown = events.filter { !Clusterer.isPhoneUse(it.id) || it.end - it.start >= DAY_PHONE_MIN_MS }
+        val lines = shown.sortedBy { it.start }.map { e ->
             val where = e.placeId?.let { day.placeLabels[it] }?.takeIf { !e.title.contains(it) }
-            Line(e.start, e.title + (where?.let { " · $it" } ?: ""), LineKind.EVENT, listOf(e.id), e.confidence, e.end)
+            val phone = Clusterer.isPhoneUse(e.id)
+            Line(e.start, e.title + (where?.let { " · $it" } ?: ""), LineKind.EVENT, listOf(e.id), if (phone) null else e.confidence, e.end)
         } + day.inferences
-            .filter { it.kind == InferenceRules.TRAVEL && events.any { e -> it.start < e.end + CONTEXT_GAP_MS && it.end > e.start - CONTEXT_GAP_MS } }
+            .filter { it.kind in DAY_INFERENCES && events.any { e -> it.start < e.end + CONTEXT_GAP_MS && it.end > e.start - CONTEXT_GAP_MS } }
             .map { Line(it.start, firstSentence(it.explanation), LineKind.INFERENCE, listOf(it.id), it.confidence, it.end) }
-        val conflicts = day.contradictions.filter { c -> events.any { c.id in day.during(it.id) } }
-        val first = events.minOfOrNull { it.start }
-        val last = events.maxOfOrNull { it.end }
+        val counted = events.filter { !Clusterer.isPhoneUse(it.id) }
+        val conflicts = day.contradictions.filter { c -> counted.any { c.id in day.during(it.id) } }
+        val first = counted.minOfOrNull { it.start }
+        val last = counted.maxOfOrNull { it.end }
         return Narrative(
             headline = dayFmt.format(LocalDate.parse(day.dayKey)) + (part?.let { " · ${it.label}" } ?: ""),
-            summary = "${events.size} event${if (events.size == 1) "" else "s"}" +
+            summary = "${counted.size} event${if (counted.size == 1) "" else "s"}" +
                 (if (first != null && last != null) " · ${t(first)}–${t(last)}" else "") +
                 (if (conflicts.isNotEmpty()) " · ${conflicts.size} conflict${if (conflicts.size > 1) "s" else ""}" else ""),
-            notes = conflicts.map { Line(it.let { c -> events.first { e -> c.id in day.during(e.id) }.start }, it.explanation, LineKind.CONFLICT, listOf(it.id)) },
-            lines = lines.sortedWith(compareBy<Line> { it.time }.thenBy { it.kind.ordinal }),
+            notes = conflicts.map { Line(it.let { c -> counted.first { e -> c.id in day.during(e.id) }.start }, it.explanation, LineKind.CONFLICT, listOf(it.id)) },
+            // In a day, an event comes before what was inferred about it.
+            lines = lines.sortedWith(compareBy<Line> { it.time }.thenBy { if (it.kind == LineKind.EVENT) 0 else 1 }),
             eventId = null,
         )
     }
 
     private val CHAT = setOf(AppCategory.MESSAGING, AppCategory.MAIL)
 
+    /** Inferences worth a line in a whole-day answer. */
+    private val DAY_INFERENCES = setOf(
+        InferenceRules.TRAVEL, InferenceRules.PAID, InferenceRules.RIDE, InferenceRules.ALARMS, InferenceRules.UP_LATE,
+    )
+    private const val DAY_PHONE_MIN_MS = 15 * 60_000L
+
     private fun isStay(e: EventEntity) = e.id.startsWith("EV:stay:")
 
-    /** App use that is not slides/documents: told as runs, not one line per app switch. */
-    private fun isEveryday(o: ObservationEntity) =
-        o.source == Source.APP_USAGE && o.appCategory != AppCategory.SLIDES && o.appCategory != AppCategory.DOCS
+    /** Background app use (not slides/docs, payments, calls...): told as runs, not one line per app switch. */
+    private fun isEveryday(o: ObservationEntity, zone: ZoneId) =
+        o.source == Source.APP_USAGE && Clusterer.purposeOf(o, zone) == null
 
     /** "Phone use: WhatsApp, Amazon, Google (18 min)" for each run with gaps under 5 minutes. */
     private fun phoneUse(apps: List<ObservationEntity>): List<Line> {
@@ -164,6 +189,10 @@ object TemplateNarrator {
                 AppCategory.SLIDES -> "Opened ${o.title} (slides)" + (o.endTime?.let { ", open until ${t(it)}" } ?: "")
                 AppCategory.DOCS -> "Opened ${o.title} (documents)" + (o.endTime?.let { ", open until ${t(it)}" } ?: "")
                 AppCategory.MESSAGING, AppCategory.MAIL -> "Opened ${o.title}" + (minutes?.let { " for $it min" } ?: "")
+                AppCategory.PAYMENT -> "Opened ${o.title} (payments)"
+                AppCategory.ALARM -> "Opened ${o.title} (alarm)"
+                AppCategory.CALLS -> "Phone app open" + (minutes?.let { " for $it min" } ?: "")
+                AppCategory.SERVICE, AppCategory.FOOD, AppCategory.SHOPPING, AppCategory.RIDE -> "Opened ${o.title}"
                 else -> "Used ${o.title}" + (minutes?.let { " for $it min" } ?: "")
             }
             Source.AUDIO -> "Recorded audio" + (minutes?.let { ", $it min" } ?: "")

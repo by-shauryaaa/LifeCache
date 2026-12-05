@@ -39,6 +39,21 @@ object EngineConfig {
     /** Leftover observations further apart than this start a new group. */
     const val LEFTOVER_GAP_MS = 30 * MIN
 
+    // Purpose grouping (GUIDE §22.3 D6.C)
+    /** Background app use with a longer pause than this starts a new "Phone use" row. */
+    const val PHONE_GAP_MS = 10 * MIN
+    /** Purposeful app sessions this close together are one episode (an errand and its payment). */
+    const val EPISODE_GAP_MS = 15 * MIN
+    /** Morning Clock opens this close together are one "Morning alarms" (snoozes spread out). */
+    const val ALARM_GAP_MS = 60 * MIN
+    /** Leftover docs/slides use at least this long is "Working on documents". */
+    const val DOCS_MIN_MS = 10 * MIN
+    /** The dialer open at least this long is likely a call; shorter is dialling or a missed call. */
+    const val CALL_MIN_MS = 1 * MIN
+    /** Clock opens in this window are alarms (local hours, end exclusive). */
+    const val MORNING_FROM_H = 4
+    const val MORNING_TO_H = 11
+
     // Rules (§10.4, §10.5)
     /** Slack on top of both radii/accuracies before two places count as different. */
     const val VENUE_SLACK_M = 100.0
@@ -46,9 +61,13 @@ object EngineConfig {
     const val ATTEND_TOLERANCE_MS = 15 * MIN
     const val PRESENCE_MIN_GAP_MS = 10 * MIN
     const val PRESENCE_MAX_GAP_MS = 12 * HOUR
-    const val SHARE_WINDOW_MS = 5 * MIN
-    const val SHARE_AFTER_EVENT_MS = 30 * MIN
-    const val SHARE_CONFIDENCE = 0.58
+    // R4, tightened (GUIDE §22.3): the document was really worked on, the chat came right after,
+    // and the chat app wasn't already in use just before (that's app-hopping, not sharing).
+    const val SHARE_WINDOW_MS = 3 * MIN
+    const val SHARE_DOC_MIN_MS = 2 * MIN
+    const val SHARE_HOPPING_MS = 2 * MIN
+    const val SHARE_CONFIDENCE = 0.50
+    const val PRESENTING_SLIDES_MIN_MS = 2 * MIN
     const val PRESENTING_SLIDES_CONFIDENCE = 0.70
     const val PRESENTING_AUDIO_CONFIDENCE = 0.55
     const val PRESENTING_MIN_AUDIO_MS = 5 * MIN
@@ -56,6 +75,26 @@ object EngineConfig {
     const val TRAVEL_MAX_GAP_MS = 3 * HOUR
     const val TRAVEL_CONFIDENCE = 0.70
     const val IMPOSSIBLE_M = 1_000.0
+
+    // Everyday rules (GUIDE §22.3 D6.B)
+    /** R6/R7: a payment app this soon after an errand app paid for it. */
+    const val PAID_WINDOW_MS = 15 * MIN
+    /** R6/R7: another errand app this soon after the payment makes it ambiguous: no inference. */
+    const val PAID_AMBIGUOUS_MS = 10 * MIN
+    const val PAID_CONFIDENCE = 0.65
+    const val RIDE_PAID_CONFIDENCE = 0.65
+    const val RIDE_MOVED_CONFIDENCE = 0.70
+    const val RIDE_BOTH_CONFIDENCE = 0.80
+    /** R7: a change of place this soon after the ride app counts as the ride. */
+    const val RIDE_MOVE_WINDOW_MS = 60 * MIN
+    const val ALARM_CONFIDENCE = 0.60
+    const val CALL_CONFIDENCE = 0.60
+    const val MEETING_CONFIDENCE = 0.70
+    /** R11: phone use after 00:30 (and before 05:00) adding up to this much. */
+    const val LATE_FROM_MIN = 30
+    const val LATE_TO_H = 5
+    const val LATE_MIN_MS = 20 * MIN
+    const val LATE_CONFIDENCE = 0.80
     const val CLOCK_MISMATCH_MIN = 5
 }
 
@@ -177,7 +216,7 @@ internal object Facts {
 }
 
 /** Times inside explanations, in the device zone ("10:03"). */
-class Clock(private val zone: ZoneId) {
+class Clock(val zone: ZoneId) {
     private val fmt = DateTimeFormatter.ofPattern("HH:mm")
     fun t(millis: Long): String = fmt.format(Instant.ofEpochMilli(millis).atZone(zone))
     fun range(start: Long, end: Long): String = if (end <= start) t(start) else "${t(start)}–${t(end)}"

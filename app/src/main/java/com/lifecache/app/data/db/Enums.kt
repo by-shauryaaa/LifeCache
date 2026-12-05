@@ -9,8 +9,15 @@ enum class Dataset { DEMO, REAL }
 /** Where a piece of raw evidence came from. */
 enum class Source { PHOTO, SCREENSHOT, AUDIO, CALENDAR, APP_USAGE, LOCATION, MESSAGE }
 
-/** Coarse app category, used by inference/contradiction rules instead of display names. */
-enum class AppCategory { SLIDES, DOCS, MESSAGING, MAIL, VIDEO, SOCIAL, CAMERA, BROWSER, OTHER }
+/**
+ * What an app is for, used by inference/contradiction rules instead of display names.
+ * Resolved by engine/AppPurposes (GUIDE §22.3 D6.A). SYSTEM apps are noise the engine drops.
+ */
+enum class AppCategory {
+    SLIDES, DOCS, MESSAGING, MAIL, VIDEO, SOCIAL, CAMERA, BROWSER,
+    PAYMENT, RIDE, FOOD, SHOPPING, SERVICE, NAVIGATION, ALARM, CALLS, MEETING, MUSIC, FITNESS,
+    SYSTEM, OTHER,
+}
 
 /** Typed edges of the experience graph (GUIDE §8). */
 enum class EdgeType { SUPPORTS, CONTRADICTS, DERIVED_FROM, DURING, FOLLOWED_BY }

@@ -5,6 +5,8 @@ import android.util.Log
 import com.lifecache.app.data.db.ContradictionResolutionEntity
 import com.lifecache.app.data.db.Dataset
 import com.lifecache.app.data.db.LifeCacheDatabase
+import com.lifecache.app.data.db.AppCategory
+import com.lifecache.app.engine.AppPurposes
 import com.lifecache.app.engine.Reconstructor
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -35,9 +37,26 @@ class GraphRebuilder(private val db: LifeCacheDatabase, context: Context) {
     /** On app start: rebuild everything once whenever the engine itself changed. */
     suspend fun ensureCurrent() {
         if (prefs.getInt(KEY_VERSION, 0) == Reconstructor.VERSION) return
+        recategorizeApps()
         rebuildAll(Dataset.DEMO)
         rebuildAll(Dataset.REAL)
         prefs.edit().putInt(KEY_VERSION, Reconstructor.VERSION).apply()
+    }
+
+    /**
+     * Saved app sessions get the current purpose map (the engine resolves it too, but the narrator
+     * and screens read rows straight from the database). Never downgrades a known category to OTHER.
+     */
+    private suspend fun recategorizeApps() {
+        val dao = db.observationDao()
+        val changed = dao.appUsage().mapNotNull { o ->
+            val c = AppPurposes.categoryOf(o.sourceUri, o.title, o.appCategory)
+            if (c != o.appCategory && c != AppCategory.OTHER) o.id to c else null
+        }
+        changed.groupBy({ it.second }, { it.first }).forEach { (category, ids) ->
+            ids.chunked(500).forEach { dao.setAppCategory(it, category) }
+        }
+        Log.i(TAG, "Re-categorised ${changed.size} app session(s)")
     }
 
     /** The user picked which source is right. Saved by the conflict's stable key, then the day is rebuilt. */

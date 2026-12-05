@@ -4,7 +4,10 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import com.lifecache.app.data.db.AppCategory
+import com.lifecache.app.engine.AppPurposes
 import com.lifecache.app.data.db.Dataset
 import com.lifecache.app.data.db.DayKey
 import com.lifecache.app.data.db.ObservationEntity
@@ -51,7 +54,7 @@ class UsageIngestor(private val context: Context) {
                     lat = null, lng = null, accuracyM = null, placeId = null,
                     title = label(pm, s.pkg),
                     text = null,
-                    appCategory = UsageSessions.category(s.pkg),
+                    appCategory = UsageSessions.category(s.pkg, AppPurposes.categoryOf("package:${s.pkg}", label(pm, s.pkg), androidCategory(pm, s.pkg))),
                     sourceUri = "package:${s.pkg}",
                     reliability = 0.70, // GUIDE §10.3
                 )
@@ -65,6 +68,18 @@ class UsageIngestor(private val context: Context) {
         )?.activityInfo?.packageName
         return setOfNotNull(context.packageName, home, "com.android.systemui", "android")
     }
+
+    /** Android's own app category, only used when our map doesn't know the package. */
+    private fun androidCategory(pm: PackageManager, pkg: String): AppCategory? = runCatching {
+        when (pm.getApplicationInfo(pkg, 0).category) {
+            ApplicationInfo.CATEGORY_AUDIO -> AppCategory.MUSIC
+            ApplicationInfo.CATEGORY_VIDEO -> AppCategory.VIDEO
+            ApplicationInfo.CATEGORY_SOCIAL -> AppCategory.SOCIAL
+            ApplicationInfo.CATEGORY_MAPS -> AppCategory.NAVIGATION
+            ApplicationInfo.CATEGORY_IMAGE -> AppCategory.CAMERA
+            else -> null
+        }
+    }.getOrNull()
 
     private fun label(pm: PackageManager, pkg: String): String = runCatching {
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()

@@ -1,5 +1,6 @@
 package com.lifecache.app.engine
 
+import com.lifecache.app.data.db.AppCategory
 import com.lifecache.app.data.db.ContradictionEntity
 import com.lifecache.app.data.db.ContradictionResolutionEntity
 import com.lifecache.app.data.db.Dataset
@@ -26,7 +27,7 @@ data class DayGraph(
  */
 object Reconstructor {
     /** Bump when the engine's output changes, so the app rebuilds every stored day once. */
-    const val VERSION = 3
+    const val VERSION = 4
 
     fun eventId(clusterKey: String) = "EV:$clusterKey"
 
@@ -38,10 +39,14 @@ object Reconstructor {
         resolutions: List<ContradictionResolutionEntity>,
         zone: ZoneId,
     ): DayGraph {
+        // Every app gets its purpose from the shared resolver (rows saved before the map existed
+        // included), and system screens are dropped: they aren't something the user was doing.
         val obs = observations.filter { it.dataset == dataset && it.dayKey == dayKey && !Facts.isCanceled(it) }
+            .map(AppPurposes::resolve)
+            .filter { it.appCategory != AppCategory.SYSTEM }
         if (obs.isEmpty()) return DayGraph(emptyList(), emptyList(), emptyList(), emptyList())
         val placeMap = places.filter { it.dataset == dataset }.associateBy { it.id }
-        val clusters = Clusterer.cluster(obs, placeMap)
+        val clusters = Clusterer.cluster(obs, placeMap, zone)
         val facts = DayFacts(obs, clusters, placeMap, Clock(zone))
         val inferences = InferenceRules.all(facts)
         val contradictions = ContradictionRules.all(facts)

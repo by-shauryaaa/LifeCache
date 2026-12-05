@@ -78,7 +78,7 @@ class ReconstructorTest {
         assertTrue(presence.explanation.contains("10:00–10:40"))
 
         val share = kinds.getValue(InferenceRules.SHARED_DOCUMENT).single()
-        assertEquals(0.58, share.confidence, 1e-9)
+        assertEquals(0.50, share.confidence, 1e-9) // lowered in GUIDE §22.3 (R4 tightened)
         assertTrue(share.explanation.contains("WhatsApp opened 2 min after PowerPoint"))
 
         // Inferences point back at their sources and their event.

@@ -19,6 +19,8 @@ import com.lifecache.app.designsystem.LcTheme
 import com.lifecache.app.designsystem.components.EventCard
 import com.lifecache.app.designsystem.components.EvidenceCard
 import com.lifecache.app.designsystem.components.InferenceCard
+import com.lifecache.app.designsystem.components.PhoneUseRow
+import com.lifecache.app.engine.Clusterer
 import com.lifecache.app.designsystem.components.TimelineRow
 import com.lifecache.app.ui.Fmt
 
@@ -61,7 +63,12 @@ fun TimelineScreen(
                         val first = i == 0
                         val last = i == rows.lastIndex
                         when (r) {
-                            is Row.Event -> TimelineRow(time = Fmt.time(r.e.start), isFirst = first, isLast = last) {
+                            is Row.Event -> if (Clusterer.isPhoneUse(r.e.id)) TimelineRow(
+                                time = Fmt.time(r.e.start), isFirst = first, isLast = last,
+                                dashed = true, railColor = LcTheme.colors.textMuted,
+                            ) {
+                                PhoneUseRow(r.e.title, Fmt.range(r.e.start, r.e.end), onClick = { onOpenEvent(r.e.id) })
+                            } else TimelineRow(time = Fmt.time(r.e.start), isFirst = first, isLast = last) {
                                 EventCard(
                                     title = r.e.title,
                                     timeRange = Fmt.range(r.e.start, r.e.end),
@@ -100,5 +107,9 @@ private sealed interface Row {
     data class Inference(val i: InferenceEntity) : Row { override val id = i.id; override val start = i.start }
 }
 
+/** Phone-use rows under two minutes are left out: they'd only be noise between real events. */
 private fun rows(d: DayView): List<Row> =
-    (d.events.map { Row.Event(it) } + d.looseInferences.map { Row.Inference(it) }).sortedBy { it.start }
+    (d.events.filter { !Clusterer.isPhoneUse(it.id) || it.end - it.start >= PHONE_ROW_MIN_MS }.map { Row.Event(it) } +
+        d.looseInferences.map { Row.Inference(it) }).sortedBy { it.start }
+
+private const val PHONE_ROW_MIN_MS = 2 * 60_000L
