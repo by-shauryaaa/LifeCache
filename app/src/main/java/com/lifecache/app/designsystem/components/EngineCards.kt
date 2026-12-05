@@ -1,0 +1,196 @@
+package com.lifecache.app.designsystem.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import com.lifecache.app.designsystem.LcTheme
+import com.lifecache.app.engine.Scorer
+
+/** "High · 0.91": how sure the engine is (GUIDE §12.2). Low confidence reads as a warning. */
+@Composable
+fun ConfidenceBadge(confidence: Double, modifier: Modifier = Modifier) {
+    val c = LcTheme.colors
+    val (fg, bg) = when {
+        confidence >= 0.75 -> c.evidence to c.evidenceContainer
+        confidence >= 0.5 -> c.inference to c.inferenceContainer
+        else -> c.conflict to c.conflictContainer
+    }
+    Text(
+        "${Scorer.label(confidence)} · ${"%.2f".format(confidence)}",
+        style = LcTheme.type.label,
+        color = fg,
+        modifier = modifier
+            .background(bg, RoundedCornerShape(LcTheme.shapes.chip))
+            .padding(horizontal = LcTheme.spacing.sm, vertical = 3.dp),
+    )
+}
+
+/** A small rounded tag. */
+@Composable
+fun Tag(text: String, modifier: Modifier = Modifier) {
+    val c = LcTheme.colors
+    Text(
+        text,
+        style = LcTheme.type.label,
+        color = c.textMuted,
+        modifier = modifier
+            .background(c.surfaceMuted, RoundedCornerShape(LcTheme.shapes.chip))
+            .padding(horizontal = LcTheme.spacing.sm, vertical = 3.dp),
+    )
+}
+
+/**
+ * One event on the timeline: what the engine grouped from evidence. Solid border (it is built
+ * from evidence), with its confidence and a conflict tag when sources disagree.
+ */
+@Composable
+fun EventCard(
+    title: String,
+    timeRange: String,
+    confidence: Double,
+    evidenceCount: Int,
+    modifier: Modifier = Modifier,
+    place: String? = null,
+    conflicts: Int = 0,
+    inferences: Int = 0,
+    onClick: (() -> Unit)? = null,
+) {
+    val c = LcTheme.colors
+    val s = LcTheme.spacing
+    Surface(
+        modifier = modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = RoundedCornerShape(LcTheme.shapes.card),
+        color = c.surface,
+        border = BorderStroke(1.dp, if (conflicts > 0) c.conflict.copy(alpha = 0.7f) else c.evidence.copy(alpha = 0.55f)),
+    ) {
+        Column(Modifier.padding(s.md), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = LcTheme.type.title, color = c.text, modifier = Modifier.weight(1f))
+                ConfidenceBadge(confidence)
+            }
+            Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
+            if (place != null) Text(place, style = LcTheme.type.bodyMuted, color = c.textMuted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.xs), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+                Tag("$evidenceCount evidence")
+                if (inferences > 0) Tag("$inferences inferred")
+                if (conflicts > 0) {
+                    Text(
+                        if (conflicts == 1) "Sources disagree" else "$conflicts conflicts",
+                        style = LcTheme.type.label,
+                        color = c.conflict,
+                        modifier = Modifier
+                            .background(c.conflictContainer, RoundedCornerShape(LcTheme.shapes.chip))
+                            .padding(horizontal = s.sm, vertical = 3.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * An INFERENCE (GUIDE §12.2): dashed, tinted border, "Derived from N signals", confidence.
+ * Never used for evidence, and EvidenceCard is never used for this.
+ */
+@Composable
+fun InferenceCard(
+    title: String,
+    explanation: String,
+    confidence: Double,
+    signals: Int,
+    modifier: Modifier = Modifier,
+    timeRange: String? = null,
+    ruleId: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val c = LcTheme.colors
+    val s = LcTheme.spacing
+    val radius = LcTheme.shapes.card
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(c.inferenceContainer.copy(alpha = 0.55f), RoundedCornerShape(radius))
+            .drawBehind {
+                drawRoundRect(
+                    color = c.inference,
+                    cornerRadius = CornerRadius(radius.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))),
+                )
+            }
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(s.md),
+        verticalArrangement = Arrangement.spacedBy(s.xs),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Inferred", style = LcTheme.type.label, color = c.inference, modifier = Modifier.weight(1f))
+            ConfidenceBadge(confidence)
+        }
+        Text(title, style = LcTheme.type.title, color = c.text)
+        if (timeRange != null) Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
+        Text(explanation, style = LcTheme.type.bodyMuted, color = c.text)
+        Row(horizontalArrangement = Arrangement.spacedBy(s.xs)) {
+            Tag("Derived from $signals ${if (signals == 1) "signal" else "signals"}")
+            if (ruleId != null) Tag(ruleId)
+        }
+    }
+}
+
+/** One side of a conflict, for [ContradictionBanner]. */
+data class ConflictSide(val label: String, val detail: String, val chosen: Boolean, val onPick: () -> Unit)
+
+/**
+ * A CONTRADICTION (GUIDE §12.2): warning banner, the sources side by side, "Pick which is right".
+ * Shown, never silently resolved.
+ */
+@Composable
+fun ContradictionBanner(
+    title: String,
+    explanation: String,
+    sides: List<ConflictSide>,
+    modifier: Modifier = Modifier,
+) {
+    val c = LcTheme.colors
+    val s = LcTheme.spacing
+    val resolved = sides.any { it.chosen }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(LcTheme.shapes.card),
+        color = c.conflictContainer,
+        border = BorderStroke(1.dp, c.conflict.copy(alpha = if (resolved) 0.35f else 0.8f)),
+    ) {
+        Column(Modifier.padding(s.md), verticalArrangement = Arrangement.spacedBy(s.sm)) {
+            Text(if (resolved) "$title · resolved" else "⚠ $title", style = LcTheme.type.label, color = c.conflict)
+            Text(explanation, style = LcTheme.type.body, color = c.text)
+            Text(if (resolved) "You picked the source marked ✓. Tap the other to change it." else "Pick which is right:",
+                style = LcTheme.type.bodyMuted, color = c.textMuted)
+            Row(horizontalArrangement = Arrangement.spacedBy(s.sm)) {
+                sides.forEach { side ->
+                    OutlinedButton(onClick = side.onPick, modifier = Modifier.weight(1f)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text((if (side.chosen) "✓ " else "") + side.label, style = LcTheme.type.label, color = c.text)
+                            Text(side.detail, style = LcTheme.type.bodyMuted, color = c.textMuted, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

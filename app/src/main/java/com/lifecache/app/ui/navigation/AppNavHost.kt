@@ -43,11 +43,16 @@ fun AppNavHost() {
             TimelineScreen(
                 dayKey = entry.arguments?.getString("dayKey").orEmpty(),
                 onBack = back,
+                onOpenEvent = { nav.navigate(Routes.event(it)) },
                 onOpenItem = { nav.navigate(Routes.why(it)) },
             )
         }
         composable(Routes.EVENT) { entry ->
-            EventScreen(eventId = entry.arguments?.getString("eventId").orEmpty(), onBack = back)
+            EventScreen(
+                eventId = entry.arguments?.getString("eventId").orEmpty(),
+                onBack = back,
+                onOpenItem = { nav.navigate(Routes.why(it)) },
+            )
         }
         composable(Routes.WHY) { entry ->
             WhyScreen(itemId = entry.arguments?.getString("itemId").orEmpty(), onBack = back)

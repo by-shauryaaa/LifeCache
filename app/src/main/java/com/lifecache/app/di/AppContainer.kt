@@ -3,6 +3,7 @@ package com.lifecache.app.di
 import android.content.Context
 import com.lifecache.app.data.db.LifeCacheDatabase
 import com.lifecache.app.data.repo.AppSettings
+import com.lifecache.app.data.repo.GraphRebuilder
 import com.lifecache.app.data.repo.TimelineRepository
 import com.lifecache.app.ingest.SyncOrchestrator
 import com.lifecache.app.ingest.location.LocationIngestor
@@ -23,8 +24,11 @@ class AppContainer(context: Context) {
 
     val database: LifeCacheDatabase by lazy { LifeCacheDatabase.create(appContext) }
     val settings: AppSettings by lazy { AppSettings(appContext) }
-    val seedIngestor: SeedIngestor by lazy { SeedIngestor(appContext, database) }
+    val graphRebuilder: GraphRebuilder by lazy { GraphRebuilder(database, appContext) }
+    val seedIngestor: SeedIngestor by lazy { SeedIngestor(appContext, database, graphRebuilder) }
     val timelineRepository: TimelineRepository by lazy { TimelineRepository(database, settings) }
-    val locationIngestor: LocationIngestor by lazy { LocationIngestor(database) }
-    val syncOrchestrator: SyncOrchestrator by lazy { SyncOrchestrator(appContext, database, locationIngestor, settings) }
+    val locationIngestor: LocationIngestor by lazy { LocationIngestor(database, graphRebuilder) }
+    val syncOrchestrator: SyncOrchestrator by lazy {
+        SyncOrchestrator(appContext, database, locationIngestor, settings, graphRebuilder)
+    }
 }

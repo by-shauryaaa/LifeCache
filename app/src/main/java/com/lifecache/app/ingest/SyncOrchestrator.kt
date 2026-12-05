@@ -9,6 +9,7 @@ import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
 import com.lifecache.app.data.db.SyncStateEntity
 import com.lifecache.app.data.repo.AppSettings
+import com.lifecache.app.data.repo.GraphRebuilder
 import com.lifecache.app.ingest.location.LocationIngestor
 import com.lifecache.app.ingest.seed.toFts
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,12 +31,15 @@ class SyncOrchestrator(
     private val db: LifeCacheDatabase,
     private val location: LocationIngestor,
     private val settings: AppSettings,
+    private val graph: GraphRebuilder,
 ) {
     private val media = MediaStoreIngestor(context)
     private val calendar = CalendarIngestor(context)
     private val usage = UsageIngestor(context)
     private val mutex = Mutex()
     private val prefs = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
+    /** Days touched during the current sync; their timelines are rebuilt at the end (GUIDE §10.6). */
+    private val dirty = mutableSetOf<String>()
 
     data class Status(val running: Boolean = false, val lastSync: Long? = null, val summary: String? = null)
 
@@ -47,6 +51,7 @@ class SyncOrchestrator(
         if (!mutex.tryLock()) return _status.value
         try {
             _status.value = _status.value.copy(running = true)
+            dirty.clear()
             val now = System.currentTimeMillis()
             val counts = linkedMapOf<String, Int>()
             val places = db.knownPlaceDao().all(Dataset.REAL)
@@ -120,6 +125,10 @@ class SyncOrchestrator(
                     .also { setWatermark(Source.LOCATION, now) }
             }
 
+            // Stay points rebuild their own days inside LocationIngestor; this covers the other sources.
+            runCatching { graph.rebuildDays(Dataset.REAL, dirty.toList()) }
+                .onFailure { Log.e(TAG, "Timeline rebuild failed", it) }
+
             val summary = counts.entries.joinToString(" · ") { (k, v) ->
                 when (v) {
                     FAILED -> "$k: failed"
@@ -158,6 +167,7 @@ class SyncOrchestrator(
 
     private suspend fun upsert(items: List<ObservationEntity>) {
         if (items.isEmpty()) return
+        dirty += items.map { it.dayKey }
         val labels = db.knownPlaceDao().all(Dataset.REAL).associate { it.id to it.label }
         db.withTransaction {
             db.observationFtsDao().deleteByObsIds(items.map { it.id })
@@ -168,6 +178,8 @@ class SyncOrchestrator(
 
     private suspend fun replaceWindow(source: Source, from: Long, to: Long, items: List<ObservationEntity>): Int {
         val labels = db.knownPlaceDao().all(Dataset.REAL).associate { it.id to it.label }
+        dirty += db.observationDao().daysInRange(Dataset.REAL, source, from, to)
+        dirty += items.map { it.dayKey }
         db.withTransaction {
             val old = db.observationDao().idsInRange(Dataset.REAL, source, from, to)
             if (old.isNotEmpty()) {
@@ -186,8 +198,8 @@ class SyncOrchestrator(
     private companion object {
         const val TAG = "LifeCache"
         const val KEY_MEDIA_VERSION = "media_ingest_version"
-        /** Bump when MediaStoreIngestor's output changes. 2 = received chat images marked. */
-        const val MEDIA_INGEST_VERSION = 2
+        /** Bump when MediaStoreIngestor's output changes. 2 = received chat images marked, 3 = clock skew noted. */
+        const val MEDIA_INGEST_VERSION = 3
         const val FAILED = -1
         const val NOT_ALLOWED = -2
         const val DISABLED = -3

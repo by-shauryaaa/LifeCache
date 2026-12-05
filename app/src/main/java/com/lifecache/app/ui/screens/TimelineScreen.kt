@@ -11,49 +11,94 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lifecache.app.data.db.Source
+import com.lifecache.app.data.db.EdgeType
+import com.lifecache.app.data.db.EventEntity
+import com.lifecache.app.data.db.InferenceEntity
+import com.lifecache.app.data.repo.DayView
 import com.lifecache.app.designsystem.LcTheme
+import com.lifecache.app.designsystem.components.EventCard
 import com.lifecache.app.designsystem.components.EvidenceCard
+import com.lifecache.app.designsystem.components.InferenceCard
 import com.lifecache.app.designsystem.components.TimelineRow
 import com.lifecache.app.ui.Fmt
 
 /**
- * Day timeline. Day 1: raw observations as evidence on the rail.
- * Day 3 adds events, inferences (dashed) and contradictions from the engine.
+ * Day timeline (GUIDE §12.3 #3): the engine's events on a solid rail, and inferences that sit
+ * between events (travel) on a dashed one. Tap an event for its reconstruction.
+ * Until a day has been built, its raw evidence is shown instead.
  */
 @Composable
-fun TimelineScreen(dayKey: String, onBack: () -> Unit, onOpenItem: (String) -> Unit) {
+fun TimelineScreen(
+    dayKey: String,
+    onBack: () -> Unit,
+    onOpenEvent: (String) -> Unit,
+    onOpenItem: (String) -> Unit,
+) {
     val repo = appContainer().timelineRepository
-    val observations by remember(dayKey) { repo.observationsForDay(dayKey) }
-        .collectAsStateWithLifecycle(emptyList())
+    val day by remember(dayKey) { repo.dayGraph(dayKey) }.collectAsStateWithLifecycle(null)
     val places by repo.places.collectAsStateWithLifecycle(emptyList())
-    val placeLabels = remember(places) { places.associate { it.id to it.label } }
+    val labels = remember(places) { places.associate { it.id to it.label } }
 
     LcScreen(title = Fmt.day(dayKey), onBack = onBack) { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(LcTheme.spacing.lg),
-        ) {
-            if (observations.isEmpty()) {
-                item { Text("Nothing recorded on this day.", style = LcTheme.type.body, color = LcTheme.colors.textMuted) }
-            }
-            itemsIndexed(observations, key = { _, o -> o.id }) { index, o ->
-                TimelineRow(
-                    time = Fmt.time(o.startTime),
-                    isFirst = index == 0,
-                    isLast = index == observations.lastIndex,
-                ) {
-                    EvidenceCard(
-                        title = o.title,
-                        source = o.source,
-                        timeRange = Fmt.range(o.startTime, o.endTime),
-                        place = o.placeId?.let { placeLabels[it] }
-                            ?: if (o.lat != null && o.source == Source.PHOTO) "GPS: no known place" else null,
-                        detail = o.text,
-                        onClick = { onOpenItem(o.id) },
-                    )
+        val d = day
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(LcTheme.spacing.lg)) {
+            when {
+                d == null -> item { Text("Loading…", style = LcTheme.type.body, color = LcTheme.colors.textMuted) }
+                d.events.isEmpty() && d.observations.isEmpty() -> item {
+                    Text("Nothing recorded on this day.", style = LcTheme.type.body, color = LcTheme.colors.textMuted)
+                }
+                d.events.isEmpty() -> itemsIndexed(d.observations, key = { _, o -> o.id }) { i, o ->
+                    TimelineRow(time = Fmt.time(o.startTime), isFirst = i == 0, isLast = i == d.observations.lastIndex) {
+                        EvidenceCard(
+                            title = o.title, source = o.source, timeRange = Fmt.range(o.startTime, o.endTime),
+                            place = o.placeId?.let { labels[it] }, detail = o.text, onClick = { onOpenItem(o.id) },
+                        )
+                    }
+                }
+                else -> {
+                    val rows = rows(d)
+                    itemsIndexed(rows, key = { _, r -> r.id }) { i, r ->
+                        val first = i == 0
+                        val last = i == rows.lastIndex
+                        when (r) {
+                            is Row.Event -> TimelineRow(time = Fmt.time(r.e.start), isFirst = first, isLast = last) {
+                                EventCard(
+                                    title = r.e.title,
+                                    timeRange = Fmt.range(r.e.start, r.e.end),
+                                    confidence = r.e.confidence,
+                                    evidenceCount = d.supportsOf(r.e.id).size,
+                                    place = r.e.placeId?.let { labels[it] },
+                                    conflicts = d.contradictionsOf(r.e.id).size,
+                                    inferences = d.inferencesOf(r.e.id).size,
+                                    onClick = { onOpenEvent(r.e.id) },
+                                )
+                            }
+                            is Row.Inference -> TimelineRow(
+                                time = Fmt.time(r.i.start), isFirst = first, isLast = last,
+                                dashed = true, railColor = LcTheme.colors.inference,
+                            ) {
+                                InferenceCard(
+                                    title = inferenceTitle(r.i.kind),
+                                    explanation = r.i.explanation,
+                                    confidence = r.i.confidence,
+                                    signals = d.edges.count { it.fromId == r.i.id && it.type == EdgeType.DERIVED_FROM },
+                                    timeRange = Fmt.range(r.i.start, r.i.end),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+private sealed interface Row {
+    val id: String
+    val start: Long
+    data class Event(val e: EventEntity) : Row { override val id = e.id; override val start = e.start }
+    data class Inference(val i: InferenceEntity) : Row { override val id = i.id; override val start = i.start }
+}
+
+private fun rows(d: DayView): List<Row> =
+    (d.events.map { Row.Event(it) } + d.looseInferences.map { Row.Inference(it) }).sortedBy { it.start }

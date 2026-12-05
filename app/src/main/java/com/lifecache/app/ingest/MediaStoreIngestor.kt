@@ -12,6 +12,8 @@ import com.lifecache.app.data.db.DayKey
 import com.lifecache.app.data.db.KnownPlaceEntity
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
+import com.lifecache.app.engine.Aligner
+import com.lifecache.app.engine.EngineConfig
 import com.lifecache.app.ingest.location.LocationIngestor
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -79,11 +81,11 @@ class MediaStoreIngestor(private val context: Context) {
 
                     val takenMs = c.getLong(takenCol).takeIf { it > 0 }
                     val modifiedMs = modSec * 1000 // seconds -> millis
-                    val (start, uncertainty) = when {
-                        exif?.time != null -> exif.time to 2
-                        takenMs != null -> takenMs to 30
-                        else -> modifiedMs to 300
-                    }
+                    // One priority order for every image (GUIDE §10.1), kept in the engine's Aligner.
+                    val picked = Aligner.pickTimestamp(exif?.time, exifHasOffset = false, takenMillis = takenMs, modifiedMillis = modifiedMs)
+                    val start = picked.millis
+                    val uncertainty = picked.uncertaintySec
+                    val skew = Aligner.clockSkewMin(exif?.time, takenMs)?.takeIf { it >= EngineConfig.CLOCK_MISMATCH_MIN }
                     val place = exif?.latLng?.let { (lat, lng) -> LocationIngestor.snap(lat, lng, places) }
                     val source = if (isScreenshot) Source.SCREENSHOT else Source.PHOTO
                     out += ObservationEntity(
@@ -104,7 +106,7 @@ class MediaStoreIngestor(private val context: Context) {
                             isReceived -> RECEIVED_TEXT
                             exif?.latLng != null -> "Photo with location"
                             else -> "Photo"
-                        },
+                        } + (skew?.let { " · clock differs by $it min" } ?: ""),
                         appCategory = null,
                         sourceUri = uri.toString(),
                         // GUIDE §10.3: 0.85 with GPS, 0.65 without. A received image only proves the

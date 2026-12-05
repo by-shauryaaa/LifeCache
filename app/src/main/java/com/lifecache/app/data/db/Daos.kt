@@ -53,6 +53,13 @@ interface ObservationDao {
 
     @Query("DELETE FROM observation WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<String>)
+
+    @Query("SELECT DISTINCT dayKey FROM observation WHERE dataset = :dataset")
+    suspend fun dayKeys(dataset: Dataset): List<String>
+
+    /** Days that one source has rows on in a time range: the days a re-read will make dirty. */
+    @Query("SELECT DISTINCT dayKey FROM observation WHERE dataset = :dataset AND source = :source AND startTime >= :from AND startTime < :to")
+    suspend fun daysInRange(dataset: Dataset, source: Source, from: Long, to: Long): List<String>
 }
 
 @Dao
@@ -131,6 +138,32 @@ interface GraphDao {
 
     @Query("SELECT * FROM edge WHERE dataset = :dataset AND dayKey = :dayKey")
     suspend fun edges(dataset: Dataset, dayKey: String): List<EdgeEntity>
+
+    @Query("SELECT * FROM edge WHERE dataset = :dataset AND dayKey = :dayKey")
+    fun observeEdges(dataset: Dataset, dayKey: String): Flow<List<EdgeEntity>>
+
+    @Query("SELECT * FROM event WHERE id = :id")
+    fun observeEvent(id: String): Flow<EventEntity?>
+
+    @Query("SELECT * FROM event WHERE dataset = :dataset ORDER BY start DESC LIMIT :limit")
+    fun observeRecentEvents(dataset: Dataset, limit: Int): Flow<List<EventEntity>>
+
+    /** Swap one day's generated rows for a fresh build, atomically (GUIDE §10.6). */
+    @Transaction
+    suspend fun replaceDay(
+        dataset: Dataset,
+        dayKey: String,
+        events: List<EventEntity>,
+        inferences: List<InferenceEntity>,
+        contradictions: List<ContradictionEntity>,
+        edges: List<EdgeEntity>,
+    ) {
+        deleteDay(dataset, dayKey)
+        insertEvents(events)
+        insertInferences(inferences)
+        insertContradictions(contradictions)
+        insertEdges(edges)
+    }
 }
 
 @Dao
@@ -140,6 +173,9 @@ interface ResolutionDao {
 
     @Query("SELECT * FROM contradiction_resolution WHERE dataset = :dataset")
     suspend fun all(dataset: Dataset): List<ContradictionResolutionEntity>
+
+    @Query("SELECT * FROM contradiction_resolution WHERE dataset = :dataset")
+    fun observeAll(dataset: Dataset): Flow<List<ContradictionResolutionEntity>>
 
     @Query("DELETE FROM contradiction_resolution WHERE dataset = :dataset")
     suspend fun deleteDataset(dataset: Dataset)

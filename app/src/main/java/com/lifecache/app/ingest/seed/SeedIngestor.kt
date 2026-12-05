@@ -6,6 +6,7 @@ import com.lifecache.app.data.db.Dataset
 import com.lifecache.app.data.db.LifeCacheDatabase
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.ObservationFtsEntity
+import com.lifecache.app.data.repo.GraphRebuilder
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -19,6 +20,7 @@ import java.time.ZoneId
 class SeedIngestor(
     private val context: Context,
     private val db: LifeCacheDatabase,
+    private val graph: GraphRebuilder,
 ) {
     private val prefs = context.getSharedPreferences("seed", Context.MODE_PRIVATE)
 
@@ -50,6 +52,7 @@ class SeedIngestor(
             db.observationFtsDao().insertAll(observations.map { it.toFts(labels) })
         }
         prefs.edit().putString(KEY_ANCHOR, anchor.toString()).apply()
+        graph.rebuildAll(Dataset.DEMO)
         return true
     }
 

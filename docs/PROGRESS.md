@@ -301,3 +301,24 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
     - Realme: allow background activity + auto launch, turn off sleep standby optimisation.
     - Restart tracking on Sources (the installs stopped it).
   - **Day 2 status:** D2.1–D2.8 done, D2.9 NO-GO recorded, D2.10 partly done (above), D2.11 this entry + tag `demo-ready-day2`.
+
+- **[17:46] [CC]** : Day 3 engine (D3.2–D3.9), built on Sat because Day 3 slipped.
+  - **`engine/`** (pure Kotlin, no `android.*`):
+    - `EngineBasics.kt`: `EngineConfig` (every weight and threshold in one place), `Geo` (haversine), `Aligner` (timestamp priority EXIF → DATE_TAKEN → DATE_MODIFIED, now also used by `MediaStoreIngestor`; uncertainty windows), `Span`.
+    - `Clusterer.kt`: two passes. Anchors = visits (consecutive stays at one place, merged across gaps ≤ 60 min) and calendar slots. A slot cuts a hole in a visit only if the visit agrees with the slot's place (Campus contains Room 204), so a ghost "Lab session" doesn't swallow the hostel visit. Then everything else attaches to the overlapping anchor, preferring location-backed ones. Leftover own GPS photos become their own visit; the rest is grouped by time gap.
+    - `Scorer`: §10.3 noisy-OR per source, then across sources, minus 0.25 per unresolved conflict, clamped to [0.05, 0.99]. Returns the per-source breakdown.
+    - `Rules.kt`: inferences R1 presence fill, R2 attendance, R3 presenting, R4 shared document (0.58), R5 travel. Contradictions: venue mismatch, ghost event, impossible overlap, clock mismatch. Keys = hash(kind + sorted observation ids).
+      - R3 also fires without a slides app (audio ≥ 5 min in a slot whose title sounds like a talk, 0.55), because the DEV presents from a laptop.
+      - Clock mismatch: `MediaStoreIngestor` now notes "clock differs by N min" when EXIF and DATE_TAKEN disagree by ≥ 5 min (`MEDIA_INGEST_VERSION` 3, so photos get re-read once).
+    - `Reconstructor.kt`: `buildDay` + `GraphBuilder` (SUPPORTS obs→event, DERIVED_FROM inference→obs, CONTRADICTS conflict→obs, DURING inference/conflict→event, FOLLOWED_BY event→event). Resolutions are re-applied: trusting the photo in a venue mismatch moves the event there and removes the penalty; saying "I wasn't there" to a ghost event drops it to 0.05.
+  - **`GraphRebuilder`** (data/repo): rebuilds dirty `(dataset, dayKey)` days in one transaction each (`GraphDao.replaceDay`).
+    - Dirty days come from sync (`upsert`, `replaceWindow`) and stay-point rebuilds.
+    - Seeding rebuilds all of DEMO. App start rebuilds everything once when `Reconstructor.VERSION` changes.
+    - `resolve()` saves a choice and rebuilds that day.
+    - No schema change (tables existed since v1); only new DAO queries.
+  - **UI:**
+    - `EngineCards.kt`: `ConfidenceBadge`, `EventCard`, `InferenceCard` (dashed, tinted, "Derived from N signals"), `ContradictionBanner` (side by side, "Pick which is right").
+    - New `EventScreen`: header + confidence, conflict banners with working pick buttons (part of D4.6 done early), inferences, evidence (tap → Why), per-source score bars.
+    - The day timeline now shows events on a solid rail and travel on a dashed one. It falls back to raw evidence if a day hasn't been built.
+  - **Tests:** `ReconstructorTest`, 12 tests on both seeded days (events in order, evidence attachment, all five inference kinds, venue mismatch penalty and resolution, ghost event, determinism, scorer formula, aligner, clock mismatch, impossible overlap). Full suite 25/25.
+  - **Not yet checked on the phone:** adb dropped before install.

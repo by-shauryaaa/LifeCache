@@ -7,6 +7,7 @@ import com.lifecache.app.data.db.KnownPlaceEntity
 import com.lifecache.app.data.db.LifeCacheDatabase
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
+import com.lifecache.app.data.repo.GraphRebuilder
 import com.lifecache.app.ingest.seed.toFts
 import java.time.ZoneId
 
@@ -15,9 +16,12 @@ import java.time.ZoneId
  * Stay points are recomputed from the raw fixes every time, so naming a place or tuning
  * the detector later re-labels old days too.
  */
-class LocationIngestor(private val db: LifeCacheDatabase) {
+class LocationIngestor(private val db: LifeCacheDatabase, private val graph: GraphRebuilder) {
 
-    /** Recompute stay points for fixes in [from, to). Returns how many stay points exist there. */
+    /**
+     * Recompute stay points for fixes in [from, to), then rebuild the timeline of every day that
+     * changed. Returns how many stay points exist there.
+     */
     suspend fun rebuild(from: Long, to: Long, zone: ZoneId = ZoneId.systemDefault()): Int {
         val fixes = db.locationSampleDao().between(from, to)
             .map { Fix(it.time, it.lat, it.lng, it.accuracyM) }
@@ -26,6 +30,8 @@ class LocationIngestor(private val db: LifeCacheDatabase) {
         val observations = stays.map { it.toObservation(places, zone) }
         val labels = places.associate { it.id to it.label }
 
+        val dirty = db.observationDao().daysInRange(Dataset.REAL, Source.LOCATION, from, to).toMutableSet()
+        dirty += observations.map { it.dayKey }
         db.withTransaction {
             val old = db.observationDao().idsInRange(Dataset.REAL, Source.LOCATION, from, to)
             if (old.isNotEmpty()) {
@@ -35,6 +41,7 @@ class LocationIngestor(private val db: LifeCacheDatabase) {
             db.observationDao().upsertAll(observations)
             db.observationFtsDao().insertAll(observations.map { it.toFts(labels) })
         }
+        graph.rebuildDays(Dataset.REAL, dirty)
         return observations.size
     }
 

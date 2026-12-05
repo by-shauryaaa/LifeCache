@@ -17,6 +17,9 @@ class LifeCacheApp : Application() {
             runCatching { container.seedIngestor.ensureSeeded() }
                 .onSuccess { seeded -> if (seeded) Log.i(TAG, "Demo data seeded") }
                 .onFailure { Log.e(TAG, "Seeding demo data failed", it) }
+            // Build the timeline graph for stored days whenever the engine changed (D3.7).
+            runCatching { container.graphRebuilder.ensureCurrent() }
+                .onFailure { Log.e(TAG, "Rebuilding the timeline failed", it) }
         }
     }
 
