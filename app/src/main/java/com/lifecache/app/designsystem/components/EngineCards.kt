@@ -72,6 +72,7 @@ fun EventCard(
     place: String? = null,
     conflicts: Int = 0,
     inferences: Int = 0,
+    media: List<Media> = emptyList(),
     onClick: (() -> Unit)? = null,
 ) {
     val c = LcTheme.colors
@@ -89,6 +90,7 @@ fun EventCard(
             }
             Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
             if (place != null) Text(place, style = LcTheme.type.bodyMuted, color = c.textMuted)
+            ThumbnailStrip(media)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(s.xs), verticalArrangement = Arrangement.spacedBy(s.xs)) {
                 Tag("$evidenceCount evidence")
                 if (inferences > 0) Tag("$inferences inferred")
@@ -253,6 +255,7 @@ fun AnswerLine(
     modifier: Modifier = Modifier,
     timeRange: String? = null,
     confidence: Double? = null,
+    media: Media? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val c = LcTheme.colors
@@ -287,6 +290,7 @@ fun AnswerLine(
         }
         Text(text, style = LcTheme.type.body, color = c.text)
         if (timeRange != null) Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
+        if (media != null) Thumbnail(media, 120.dp)
     }
 }
 

@@ -29,6 +29,7 @@ fun EvidenceCard(
     modifier: Modifier = Modifier,
     detail: String? = null,
     place: String? = null,
+    media: Media? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val c = LcTheme.colors
@@ -41,7 +42,8 @@ fun EvidenceCard(
         color = c.surface,
         border = BorderStroke(1.dp, c.evidence.copy(alpha = 0.55f)),
     ) {
-        Column(Modifier.padding(s.md), verticalArrangement = Arrangement.spacedBy(s.xs)) {
+        Row(Modifier.padding(s.md), horizontalArrangement = Arrangement.spacedBy(s.md)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(s.xs)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -54,6 +56,8 @@ fun EvidenceCard(
             Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
             if (place != null) Text(place, style = LcTheme.type.bodyMuted, color = c.textMuted)
             if (detail != null) Text(detail, style = LcTheme.type.bodyMuted, color = c.textMuted)
+        }
+        if (media != null) Thumbnail(media, 84.dp)
         }
     }
 }

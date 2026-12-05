@@ -26,6 +26,9 @@ data class Line(
     val refs: List<String>,
     val confidence: Double? = null,
     val end: Long? = null,
+    /** For a photo/screenshot line: its URI and file name, so the answer can show it. */
+    val image: String? = null,
+    val imageTitle: String? = null,
 )
 
 data class Narrative(
@@ -72,7 +75,11 @@ object TemplateNarrator {
         val (purposefulApps, told) = rest.filterNot { isEveryday(it, zone) }
             .partition { it.source == Source.APP_USAGE && it.appCategory != AppCategory.SLIDES && it.appCategory != AppCategory.DOCS }
         told.forEach { o ->
-            lines += Line(o.startTime, describe(o, day, t), LineKind.EVIDENCE, listOf(o.id), end = o.endTime)
+            val picture = o.source == Source.PHOTO || o.source == Source.SCREENSHOT
+            lines += Line(
+                o.startTime, describe(o, day, t), LineKind.EVIDENCE, listOf(o.id), end = o.endTime,
+                image = o.sourceUri.takeIf { picture }, imageTitle = o.title.takeIf { picture },
+            )
         }
         // An app opened several times in one errand is one line: "Opened slice (payments), 3 times until 13:03".
         purposefulApps.groupBy { it.title }.values.forEach { same ->

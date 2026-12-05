@@ -30,6 +30,7 @@ import com.lifecache.app.designsystem.LcTheme
 import com.lifecache.app.designsystem.components.AnswerKind
 import com.lifecache.app.designsystem.components.AnswerLine
 import com.lifecache.app.designsystem.components.AskBar
+import com.lifecache.app.designsystem.components.Media
 import com.lifecache.app.designsystem.components.TimelineRow
 import com.lifecache.app.query.Answer
 import com.lifecache.app.query.LineKind
@@ -132,6 +133,7 @@ fun AskScreen(
                         },
                         timeRange = line.end?.takeIf { it > line.time }?.let { Fmt.range(line.time, it) },
                         confidence = line.confidence,
+                        media = line.image?.let { Media(it, line.imageTitle.orEmpty()) },
                         onClick = {
                             val ref = line.refs.first()
                             if (line.kind == LineKind.EVENT) onOpenEvent(ref) else onOpenWhy(ref)

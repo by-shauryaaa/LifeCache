@@ -34,6 +34,7 @@ import com.lifecache.app.designsystem.components.InferenceCard
 import com.lifecache.app.designsystem.components.MiniGraph
 import com.lifecache.app.designsystem.components.NodeKind
 import com.lifecache.app.designsystem.components.label
+import com.lifecache.app.designsystem.components.mediaOf
 import com.lifecache.app.engine.ContradictionRules
 import com.lifecache.app.engine.InferenceRules
 import com.lifecache.app.ui.Fmt
@@ -113,6 +114,7 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
                     timeRange = Fmt.range(o.startTime, o.endTime),
                     place = o.placeId?.let { d.placeLabels[it] },
                     detail = o.text,
+                    media = mediaOf(o),
                     onClick = { onOpenItem(o.id) },
                 )
             }

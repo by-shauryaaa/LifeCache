@@ -20,6 +20,7 @@ import com.lifecache.app.designsystem.components.EventCard
 import com.lifecache.app.designsystem.components.EvidenceCard
 import com.lifecache.app.designsystem.components.InferenceCard
 import com.lifecache.app.designsystem.components.PhoneUseRow
+import com.lifecache.app.designsystem.components.mediaOf
 import com.lifecache.app.engine.Clusterer
 import com.lifecache.app.designsystem.components.TimelineRow
 import com.lifecache.app.ui.Fmt
@@ -53,7 +54,7 @@ fun TimelineScreen(
                     TimelineRow(time = Fmt.time(o.startTime), isFirst = i == 0, isLast = i == d.observations.lastIndex) {
                         EvidenceCard(
                             title = o.title, source = o.source, timeRange = Fmt.range(o.startTime, o.endTime),
-                            place = o.placeId?.let { labels[it] }, detail = o.text, onClick = { onOpenItem(o.id) },
+                            place = o.placeId?.let { labels[it] }, detail = o.text, media = mediaOf(o), onClick = { onOpenItem(o.id) },
                         )
                     }
                 }
@@ -77,6 +78,7 @@ fun TimelineScreen(
                                     place = r.e.placeId?.let { labels[it] },
                                     conflicts = d.contradictionsOf(r.e.id).size,
                                     inferences = d.inferencesOf(r.e.id).size,
+                                    media = d.supportsOf(r.e.id).toSet().let { ids -> d.observations.filter { it.id in ids }.mapNotNull(::mediaOf) },
                                     onClick = { onOpenEvent(r.e.id) },
                                 )
                             }
