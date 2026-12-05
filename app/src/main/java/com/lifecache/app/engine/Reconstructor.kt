@@ -26,7 +26,7 @@ data class DayGraph(
  */
 object Reconstructor {
     /** Bump when the engine's output changes, so the app rebuilds every stored day once. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     fun eventId(clusterKey: String) = "EV:$clusterKey"
 
@@ -69,7 +69,7 @@ object GraphBuilder {
             val mine = contradictions.filter { penalised(it).contains(c.key) }
             val unresolved = mine.count { it.key !in trusted }
             var placeId = c.placeId
-            var confidence = Scorer.score(c.members, unresolved).confidence
+            var confidence = Scorer.scoreEvent(c.kind, c.members, unresolved).confidence
             for (k in mine) {
                 val pick = trusted[k.key]?.let(byId::get) ?: continue
                 if (pick.source == Source.CALENDAR) continue

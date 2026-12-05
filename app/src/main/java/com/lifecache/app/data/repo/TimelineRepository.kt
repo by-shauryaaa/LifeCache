@@ -67,7 +67,7 @@ class TimelineRepository(
                     evidence = evidence,
                     inferences = inferences,
                     conflicts = conflicts,
-                    score = Scorer.score(evidence),
+                    score = Scorer.scoreEvent(Scorer.kindOf(event.id, event.title, event.start, evidence), evidence),
                     placeLabels = places.associate { it.id to it.label },
                     inferenceSources = inferences.associate { (i, _) ->
                         i.id to day.edges.filter { it.fromId == i.id && it.type == EdgeType.DERIVED_FROM }.map { it.toId }

@@ -66,9 +66,11 @@ object TemplateNarrator {
 
         val lines = mutableListOf<Line>()
         lines += stayLines(evidence.filter { it.source == Source.LOCATION }, day, t)
-        evidence.filter { it.source != Source.LOCATION && it.id !in toldByInference }.forEach { o ->
+        val rest = evidence.filter { it.source != Source.LOCATION && it.id !in toldByInference }
+        rest.filterNot(::isEveryday).forEach { o ->
             lines += Line(o.startTime, describe(o, day, t), LineKind.EVIDENCE, listOf(o.id), end = o.endTime)
         }
+        lines += phoneUse(rest.filter(::isEveryday))
         inferences.forEach { inf ->
             val at = if (inf.kind == InferenceRules.SHARED_DOCUMENT) day.sourcesOf(inf.id).maxOfOrNull { it.startTime } ?: inf.start else inf.start
             lines += Line(at, firstSentence(inf.explanation), LineKind.INFERENCE, listOf(inf.id), inf.confidence, inf.end)
@@ -117,6 +119,28 @@ object TemplateNarrator {
     private val CHAT = setOf(AppCategory.MESSAGING, AppCategory.MAIL)
 
     private fun isStay(e: EventEntity) = e.id.startsWith("EV:stay:")
+
+    /** App use that is not slides/documents: told as runs, not one line per app switch. */
+    private fun isEveryday(o: ObservationEntity) =
+        o.source == Source.APP_USAGE && o.appCategory != AppCategory.SLIDES && o.appCategory != AppCategory.DOCS
+
+    /** "Phone use: WhatsApp, Amazon, Google (18 min)" for each run with gaps under 5 minutes. */
+    private fun phoneUse(apps: List<ObservationEntity>): List<Line> {
+        val runs = mutableListOf<MutableList<ObservationEntity>>()
+        for (o in apps.sortedBy { it.startTime }) {
+            val last = runs.lastOrNull()
+            if (last != null && o.startTime - (last.maxOf { it.endTime ?: it.startTime }) <= CONTEXT_GAP_MS) last += o else runs += mutableListOf(o)
+        }
+        return runs.map { run ->
+            val end = run.maxOf { it.endTime ?: it.startTime }
+            val names = run.groupBy { it.title }.mapValues { (_, v) -> v.sumOf { (it.endTime ?: it.startTime) - it.startTime } }
+                .entries.sortedByDescending { it.value }.map { it.key }
+            val minutes = ((end - run.first().startTime) / 60_000).coerceAtLeast(1)
+            val text = if (run.size == 1) "Used ${names.first()} for $minutes min"
+                else "Phone use: ${names.take(3).joinToString(", ")}${if (names.size > 3) " +${names.size - 3}" else ""} ($minutes min)"
+            Line(run.first().startTime, text, LineKind.EVIDENCE, run.map { it.id }, end = end)
+        }
+    }
 
     /** "Arrived at Campus" at the start of a visit, "Left Campus" at its end; gaps are told by inferences. */
     private fun stayLines(stays: List<ObservationEntity>, day: DayData, t: (Long) -> String): List<Line> {

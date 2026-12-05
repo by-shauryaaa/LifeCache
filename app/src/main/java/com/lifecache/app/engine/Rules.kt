@@ -139,10 +139,10 @@ object InferenceRules {
         return docs.mapNotNull { d ->
             val closed = Aligner.end(d)
             val chat = chats.firstOrNull { it.startTime in (closed - C.MIN)..(closed + C.SHARE_WINDOW_MS) } ?: return@mapNotNull null
-            val event = f.clusters
-                .filter { it.kind == Kind.CALENDAR || it.kind == Kind.STAY || it.kind == Kind.PHOTOS }
-                .filter { closed in it.start..(it.end + C.SHARE_AFTER_EVENT_MS) }
-                .maxByOrNull { if (it.kind == Kind.CALENDAR) 1 else 0 }
+            val anchored = f.clusters.filter { it.kind == Kind.CALENDAR || it.kind == Kind.STAY || it.kind == Kind.PHOTOS }
+            // The event the document app itself belongs to; else one it was open during or just after.
+            val event = anchored.firstOrNull { c -> c.members.any { it.id == d.id } }
+                ?: anchored.filter { closed in it.start..(it.end + C.SHARE_AFTER_EVENT_MS) }.maxByOrNull { if (it.kind == Kind.CALENDAR) 1 else 0 }
                 ?: return@mapNotNull null
             val gapMin = maxOf(0L, chat.startTime - closed)
             InferenceDraft(

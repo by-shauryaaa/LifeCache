@@ -98,7 +98,7 @@ class EvaluationTest {
         // Evidence and inference are never mixed, and every line points somewhere.
         assertTrue(n.lines.all { it.refs.isNotEmpty() })
         assertTrue(n.lines.filter { it.kind == LineKind.INFERENCE }.all { it.refs.single().startsWith("INF:") })
-        assertTrue(n.lines.filter { it.kind == LineKind.EVIDENCE }.none { it.refs.single().startsWith("INF:") })
+        assertTrue(n.lines.filter { it.kind == LineKind.EVIDENCE }.none { l -> l.refs.any { it.startsWith("INF:") } })
         assertEquals(1, n.notes.size) // venue mismatch
     }
 

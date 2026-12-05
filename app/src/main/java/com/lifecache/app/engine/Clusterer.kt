@@ -221,6 +221,29 @@ object Scorer {
     data class Modality(val source: Source, val count: Int, val best: Double, val score: Double)
     data class Score(val modalities: List<Modality>, val combined: Double, val unresolved: Int, val confidence: Double)
 
+    /**
+     * Which of an event's evidence counts toward its confidence. Using the phone proves the phone
+     * was in use, not that you were at a place or in a meeting: so for a visit no app use counts,
+     * and for a calendar slot only slides/documents apps do. For a stretch of phone use, it all counts.
+     */
+    fun counts(kind: Clusterer.Kind, o: ObservationEntity): Boolean = when {
+        o.source != Source.APP_USAGE -> true
+        kind == Clusterer.Kind.ACTIVITY -> true
+        kind == Clusterer.Kind.CALENDAR -> o.appCategory == AppCategory.SLIDES || o.appCategory == AppCategory.DOCS
+        else -> false
+    }
+
+    /** The kind of a stored event, recovered from its id and evidence (the UI scores with the same rule). */
+    fun kindOf(eventId: String, title: String, start: Long, evidence: List<ObservationEntity>): Clusterer.Kind = when {
+        eventId.startsWith("EV:stay:") -> Clusterer.Kind.STAY
+        evidence.any { it.source == Source.CALENDAR && it.startTime == start && it.title == title } -> Clusterer.Kind.CALENDAR
+        evidence.any(Facts::isLocated) -> Clusterer.Kind.PHOTOS
+        else -> Clusterer.Kind.ACTIVITY
+    }
+
+    fun scoreEvent(kind: Clusterer.Kind, members: List<ObservationEntity>, unresolvedContradictions: Int = 0): Score =
+        score(members.filter { counts(kind, it) }.ifEmpty { members }, unresolvedContradictions)
+
     fun score(members: List<ObservationEntity>, unresolvedContradictions: Int = 0): Score {
         val modalities = members.groupBy { it.source }.map { (source, items) ->
             val best = items.maxOf { it.reliability }

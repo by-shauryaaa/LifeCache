@@ -95,7 +95,8 @@ class ReconstructorTest {
         assertTrue(c.explanation.contains("Room 204"))
         assertTrue(c.explanation.contains("Seminar Hall"))
         val p = g.events.first { it.id == presentation }
-        val unpenalised = Scorer.score(obs.filter { o -> g.edges.any { it.fromId == o.id && it.toId == presentation && it.type == EdgeType.SUPPORTS } }).confidence
+        val members = obs.filter { o -> g.edges.any { it.fromId == o.id && it.toId == presentation && it.type == EdgeType.SUPPORTS } }
+        val unpenalised = Scorer.scoreEvent(Clusterer.Kind.CALENDAR, members).confidence
         assertEquals(unpenalised - EngineConfig.CONTRADICTION_PENALTY, p.confidence, 1e-9)
     }
 
@@ -130,7 +131,9 @@ class ReconstructorTest {
         val labEvent = g.events.single { it.id == lab }
         assertTrue(g.edges.any { it.fromId == "demo:wed:app:youtube" && it.toId == hostel.id && it.type == EdgeType.SUPPORTS })
         assertTrue(labEvent.confidence <= 0.25 + 1e-9)
-        assertTrue(hostel.confidence >= 0.8)
+        assertTrue(hostel.confidence >= 0.79)
+        // Watching YouTube there doesn't make the visit more certain: only the stay point counts.
+        assertEquals(0.80, hostel.confidence, 1e-9)
         assertFalse(g.inferences.any { it.kind == InferenceRules.ATTENDANCE })
     }
 
@@ -198,5 +201,15 @@ class ReconstructorTest {
         )
         val g = Reconstructor.buildDay(Dataset.DEMO, thu, obs + received, places, emptyList(), zone)
         assertEquals("Received images", g.events.last().title)
+    }
+
+    @Test
+    fun phoneUseDoesNotRaiseACalendarSlot() {
+        val cal = obs.first { it.id == "demo:wed:cal:lab" }
+        val apps = (0 until 6).map { i ->
+            obs.first { it.id == "demo:wed:app:youtube" }.copy(id = "app$i", title = "Amazon", appCategory = com.lifecache.app.data.db.AppCategory.OTHER)
+        }
+        assertEquals(0.5, Scorer.scoreEvent(Clusterer.Kind.CALENDAR, listOf(cal) + apps).confidence, 1e-9)
+        assertTrue(Scorer.scoreEvent(Clusterer.Kind.ACTIVITY, apps).confidence > 0.5)
     }
 }

@@ -358,3 +358,15 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
     - Suite 44/44.
   - D4.6 was done on Day 3. D4.9 is skipped (Gemma NO-GO). D4.8 (apply design) is waiting on the DEV's canvas polish.
   - **Not yet checked on the phone:** adb not connected.
+
+- **[22:45] [CC]** : Day 4 fixes from previewing the real Thursday answer (`Reconstructor.VERSION` 3).
+  - **Before, on a real day:** one calendar slot held dozens of short app sessions.
+    - It scored 0.93 from calendar + phone use alone.
+    - The answer would have had dozens of lines.
+    - A shared-document inference attached to the wrong one of two overlapping calendar slots.
+  - **Fixed:**
+    - `Scorer.scoreEvent`: phone use only counts toward an event when it is the event (a stretch of phone use). For a calendar slot only slides/documents apps count; for a visit, no app use counts. The Event screen's breakdown uses the same rule via `Scorer.kindOf`.
+    - R4 attaches to the event that the document app's session belongs to, before falling back to time.
+    - `TemplateNarrator` folds everyday app use into runs: "Phone use: WhatsApp, Amazon, Google (18 min)", with every session id as refs. Slides/documents apps keep their own lines.
+    - New test `phoneUseDoesNotRaiseACalendarSlot`; ghost-day hostel visit is now exactly 0.80. Suite 45/45.
+  - Installed on the phone (DB backed up `backup/2026-12-05-2233-*`, `-2237-*`). adb dropped before the real-data rebuild could be read back.
