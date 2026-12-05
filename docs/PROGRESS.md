@@ -370,3 +370,35 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
     - `TemplateNarrator` folds everyday app use into runs: "Phone use: WhatsApp, Amazon, Google (18 min)", with every session id as refs. Slides/documents apps keep their own lines.
     - New test `phoneUseDoesNotRaiseACalendarSlot`; ghost-day hostel visit is now exactly 0.80. Suite 45/45.
   - Installed on the phone (DB backed up `backup/2026-12-05-2233-*`, `-2237-*`). adb dropped before the real-data rebuild could be read back.
+
+- **[01:30] [CC]** : Day 6 scope change agreed with the DEV and written as GUIDE §22 (the DEV lifted the freeze for that one addition; §1–21 untouched).
+  - Approved: D6.A app purposes, D6.B everyday rules (high precision), D6.C purpose grouping, D6.D thumbnails. On hold: D6.E ML Kit.
+  - Dropped: D5.2, D5.3, D4.9, any LLM try. D5.4 becomes one honest measurement. Internal cutoff 18:00; design arrives by 12:00.
+
+- **[02:00] [CC]** : D6.A–D6.D built and committed (`7e146b5`, `7f0b865`). Not yet installed: the DEV is asleep and the phone isn't connected.
+  - **D6.A:** `engine/AppPurposes` is one pure-Kotlin resolver: package map (Indian/everyday apps) → stored value if not OTHER → package/title keywords → OTHER.
+    - Used at ingest (plus Android's `ApplicationInfo.category` fallback), in `Reconstructor.buildDay` (SYSTEM apps dropped) and in the narrator.
+    - `GraphRebuilder.ensureCurrent()` writes it back to saved rows on the engine bump (`VERSION` 4), never downgrading to OTHER.
+  - **D6.B rules:**
+    - R6 paid for, R7 ride, R8 alarms, R9 call, R10 joined online, R11 up late, R12 navigation on the way.
+    - R3 needs slides ≥ 2 min. R4 needs the doc ≥ 2 min, chat ≤ 3 min after, a slot or located visit, and no app-hopping; confidence 0.58 → 0.50. The one existing test that pinned 0.58 now pins 0.50, per §22.
+    - R6/R7 skip ambiguous payments: another errand app within 10 min after, or a purposeful app in between.
+  - **D6.C:** errands (with their payment), morning alarms, calls ≥ 1 min, video calls, fitness and long docs work are their own PURPOSE events, even inside a visit.
+    - Background apps become PHONE "Phone use" rows: shown as quiet lines on the timeline, under 2 min hidden, no confidence in answers.
+    - Background apps still attach to slots and visits as evidence, so the ghost event is unchanged.
+  - **D6.D:** thumbnails (Coil, `content://`, no network) on Event evidence, timeline event cards and Ask answer lines. Demo items get a drawn tile.
+  - **Checks:**
+    - 66/66 tests (45 existing + 20 new synthetic rule tests + the harness).
+    - The debug APK has no `INTERNET` permission (`aapt2 dump permissions`).
+  - **Harness on the DEV's backed-up DB** (TSV export kept outside the repo), 23 days:
+    - No ACTIVITY event over 2 h (the longest is "Screenshots", 110 min). Long phone use is now "Phone use" rows.
+    - R6 finds the expected app → payment pairs. Ride app → payment pairs come out as R7 rides, not R6, because rides are R7 by design. An ambiguous pair is correctly dropped.
+    - R8, R9 and R11 also fire as intended.
+    - R4, R3, R2 and R10 fire 0 times on real data. The false "shared a document" inference is gone.
+    - Engine time for all 23 days on the PC: 54 ms.
+  - **A real day now reads** as named events (errands with their payment, alarms, calendar slots, calls) instead of a list of apps.
+  - **Next, when the DEV is up:**
+    - back up the DB and install in place
+    - the first launch re-categorises saved apps and rebuilds every day
+    - the DEV checks Thursday and the Demo example question
+    - tag `demo-ready-day4` + `demo-ready-day6-engine`, push
