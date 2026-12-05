@@ -64,7 +64,7 @@ object UsageSessions {
     private val CATEGORIES: Map<String, AppCategory> = buildMap {
         listOf(
             "com.microsoft.office.powerpoint", "com.google.android.apps.docs.editors.slides",
-            "com.keynote.android", "com.zoho.show",
+            "com.keynote.android", "com.zoho.show", "com.canva.editor",
         ).forEach { put(it, AppCategory.SLIDES) }
         listOf(
             "com.microsoft.office.word", "com.microsoft.office.excel", "com.microsoft.office.officehubrow",

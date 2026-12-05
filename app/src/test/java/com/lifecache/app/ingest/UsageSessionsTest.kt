@@ -48,6 +48,7 @@ class UsageSessionsTest {
     @Test
     fun categories() {
         assertEquals(AppCategory.SLIDES, UsageSessions.category("com.microsoft.office.powerpoint"))
+        assertEquals(AppCategory.SLIDES, UsageSessions.category("com.canva.editor"))
         assertEquals(AppCategory.MESSAGING, UsageSessions.category("com.whatsapp"))
         assertEquals(AppCategory.CAMERA, UsageSessions.category("com.vendor.camera2"))
         assertEquals(AppCategory.OTHER, UsageSessions.category("com.example"))
