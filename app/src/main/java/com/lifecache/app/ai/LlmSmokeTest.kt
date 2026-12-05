@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Debug
 import android.util.Log
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -29,7 +30,7 @@ object LlmModel {
 /**
  * D2.9: the Gemma go/no-go test (GUIDE §11). Three runs in a row, each one a cold load plus one
  * short cited summary. GO only if every run finishes, load ≤ 8 s and the summary ≤ 15 s.
- * Results go to Logcat (tag LcLlm) and to files/llm/smoke.log.
+ * Results go to Logcat (tag LcLlm) and to files/llm/smoke.log; each step also goes to files/llm/steps.log.
  */
 object LlmSmokeTest {
     enum class Backend { CPU, GPU }
@@ -81,7 +82,7 @@ object LlmSmokeTest {
         val runs = mutableListOf<Run>()
         var error: String? = null
         for (i in 1..RUNS) {
-            val r = runCatching { once(context, model, backend) }
+            val r = runCatching { once(context, model, backend, i) }
             r.onSuccess { runs += it; Log.i(TAG, "${backend.name} run $i: $it") }
             r.onFailure {
                 error = "run $i: ${it.javaClass.simpleName}: ${it.message}"
@@ -92,18 +93,29 @@ object LlmSmokeTest {
         Result(backend, runs, error).also { log(context, model, it) }
     }
 
-    private fun once(context: Context, model: File, backend: Backend): Run {
+    private fun once(context: Context, model: File, backend: Backend, i: Int): Run {
         val options = LlmInference.LlmInferenceOptions.builder()
             .setModelPath(model.absolutePath)
             .setMaxTokens(512)
+            .setMaxTopK(40)
             .setPreferredBackend(if (backend == Backend.GPU) LlmInference.Backend.GPU else LlmInference.Backend.CPU)
             .build()
+        mark(context, "${backend.name} run $i: loading")
         val t0 = System.nanoTime()
         val llm = LlmInference.createFromOptions(context, options)
         try {
             val t1 = System.nanoTime()
-            val text = llm.generateResponse(PROMPT)
+            mark(context, "${backend.name} run $i: loaded in ${(t1 - t0) / 1_000_000} ms, generating")
+            val sessionOptions = LlmInferenceSession.LlmInferenceSessionOptions.builder()
+                .setTopK(40)
+                .setTemperature(0.4f)
+                .build()
+            val text = LlmInferenceSession.createFromOptions(llm, sessionOptions).use { session ->
+                session.addQueryChunk(PROMPT)
+                session.generateResponse()
+            }
             val t2 = System.nanoTime()
+            mark(context, "${backend.name} run $i: done in ${(t2 - t1) / 1_000_000} ms")
             val tokens = runCatching { llm.sizeInTokens(text) }.getOrDefault(text.length / 4)
             return Run(
                 loadMs = (t1 - t0) / 1_000_000,
@@ -114,6 +126,18 @@ object LlmSmokeTest {
             )
         } finally {
             llm.close()
+        }
+    }
+
+    /**
+     * One line per step, written before the step runs. A crash inside MediaPipe's native code
+     * kills the app before [log] runs, so this file is how a crash gets recorded.
+     */
+    private fun mark(context: Context, step: String) {
+        Log.i(TAG, step)
+        runCatching {
+            val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+            File(LlmModel.dir(context), "steps.log").appendText("[$stamp] $step\n")
         }
     }
 

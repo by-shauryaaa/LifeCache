@@ -249,3 +249,55 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
   - Updated `SyncOrchestrator` to skip disabled sources without advancing their watermarks (reported as `off` in sync summary).
   - Wired per-source `Switch` toggles into `SourcesScreen` (and guarded "Start tracking" when Location is paused).
   - Verified `.\gradlew assembleDebug testDebugUnitTest` passes. Still blocked on hardware/model for `D2.9` (Gemma smoke test) and `D2.10` (phone prep).
+
+## 2026-12-05 (Sat)
+
+- **[17:05] [CC]** : Closing Day 2.
+  - **Committed:**
+    - D2.7 toggles (`c5543ee`)
+    - design sources (`5fb94cd`)
+    - a **Gemma go/no-go harness** (`417d5d2`): MediaPipe `tasks-genai` 0.10.24, an "AI model" section on Sources with Test CPU / Test GPU, 3 cold runs against the §11 limits, logged to `LcLlm` + `files/llm/smoke.log`.
+  - APK is now ~83 MB because of MediaPipe native libs. `aapt2 dump permissions`: still no INTERNET.
+  - Phone connected (RMX3944). Backed up the DB to `backup/2026-12-05-lifecache.db` (+ wal/shm), then installed with `adb install -r` (data kept).
+  - **D2.10 checks:**
+    - **Battery:** LifeCache is on the idle whitelist and RUN_ANY_IN_BACKGROUND is allowed (OK).
+    - **Calendar:** the Thursday presentation entry exists (OK).
+    - **Named place:** one place is named (OK).
+    - **No slides app installed** (only Google Docs/Sheets/Drive and Outlook) and no .ppt/.pptx on the phone.
+    - **Thursday was NOT captured for real.** There are no location samples, camera photos or recordings for the presentation.
+    - **Tracker gaps:** the same long gap appears on the next two days. Either tracking was stopped or the service is being killed despite the battery exemption. Needs checking before any real-data demo.
+    - The demo will rely on the seeded DEMO days (GUIDE's backup mode).
+  - **D2.9 blocked:** no Gemma `.task` file on the PC yet. The developer has to download it from Hugging Face (gated licence).
+
+- **[17:20] [CC]** : Day 2 follow-ups.
+  - **Tracker gaps, cause found:** Realme/OPlus's own freezer freezes LifeCache in the background. `dumpsys location` shows `Pkg: com.lifecache.app, Freeze: true, Reason: FreezeControl`.
+    - The process is never killed: `exit-info` shows no deaths. It just stops getting fixes until it's unfrozen.
+    - Android's battery exemption doesn't cover this vendor freezer.
+    - The DEV has to change it in Realme settings: app battery → allow background activity + auto launch, and turn off sleep standby optimisation.
+    - The engine's presence-fill rule should bridge these gaps as inferences.
+    - Note: `adb install -r` stops the tracker, so it must be restarted from Sources after every install.
+  - **Slides:** the DEV presents from a laptop. Canva (`com.canva.editor`, installed) is now a SLIDES app (`1a33165`). Drive stays DOCS.
+    - Day 3 note: the "Presenting" rule can't rely on a slides app being active on the phone. It needs another signal, such as being at the calendar slot's place with the phone idle, plus audio.
+  - **D2.9:** the DEV is downloading the Gemma `.task` on the phone. A watcher copies it into the app when it lands in `/sdcard/Download`.
+
+- **[17:35] [CC]** : D2.9 Gemma smoke test: **NO-GO**. Day 2 closed.
+  - **Model:** `gemma3-1b-it-int4.task` (529 MB). The DEV downloaded it on the phone; it was copied into `files/llm/` with `run-as`.
+  - **Try 1, MediaPipe 0.10.24, CPU:** the app was killed by a SIGSEGV (null pointer) in `libllm_inference_engine_jni.so` → `LlmTaskRunner.nativePredictSync`, during generation. The same thing happened on every tap. No run finished, so `smoke.log` stayed empty.
+  - **Try 2, MediaPipe 0.10.35, explicit session (topK 40, temp 0.4), crash-safe `steps.log`:**
+    - Cold load **7.4 s**, inside the 8 s limit.
+    - The prompt (prefill) step then failed: TFLite said `Input tensor 166 lacks data` → `llm_litert_executor.cc:441 prefill_runner->Invoke() == kTfLiteOk`.
+    - MediaPipe then aborted the app (`JNI NewByteArray called with pending exception`) instead of throwing to Kotlin.
+    - Most likely the model file and the runtime don't match. GPU wasn't tried.
+  - **Verdict:** §11 needs 3 runs with no crash, so this is NO-GO.
+    - The template narrative stays the only summary.
+    - D4.9 (AI summary) is skipped unless a different model file passes later.
+  - **Changes:**
+    - Sources no longer has the Test CPU / Test GPU buttons, since one tap closed the app. It now says on-device AI isn't supported on this phone yet.
+    - `LlmSmokeTest` stays for a retry and now writes a line to `files/llm/steps.log` before each step.
+    - MediaPipe went back to 0.10.24: 0.10.35 made the APK 210 MB (now 130 MB). Still no INTERNET permission.
+    - DB backed up before each install (`backup/2026-12-05-1730-*`, `-1734-*`).
+    - The model file is still on the phone (`files/llm/`, 530 MB). The XNNPack weight cache was deleted.
+  - **D2.10 still open on the DEV's side:**
+    - Realme: allow background activity + auto launch, turn off sleep standby optimisation.
+    - Restart tracking on Sources (the installs stopped it).
+  - **Day 2 status:** D2.1–D2.8 done, D2.9 NO-GO recorded, D2.10 partly done (above), D2.11 this entry + tag `demo-ready-day2`.
