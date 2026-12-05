@@ -28,7 +28,11 @@ import com.lifecache.app.designsystem.components.ConfidenceBadge
 import com.lifecache.app.designsystem.components.ConflictSide
 import com.lifecache.app.designsystem.components.ContradictionBanner
 import com.lifecache.app.designsystem.components.EvidenceCard
+import com.lifecache.app.designsystem.components.GraphLink
+import com.lifecache.app.designsystem.components.GraphNode
 import com.lifecache.app.designsystem.components.InferenceCard
+import com.lifecache.app.designsystem.components.MiniGraph
+import com.lifecache.app.designsystem.components.NodeKind
 import com.lifecache.app.designsystem.components.label
 import com.lifecache.app.engine.ContradictionRules
 import com.lifecache.app.engine.InferenceRules
@@ -78,6 +82,14 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
                 )
             }
 
+            SectionLabel("Experience graph")
+            val (nodes, links) = remember(d) { graphOf(d) }
+            MiniGraph(nodes, links, onTap = { n -> if (n.kind != NodeKind.EVENT) onOpenItem(n.id) })
+            Text(
+                "Solid: recorded evidence · dashed: inferred, linked to its signals · red: sources disagree. Tap a dot.",
+                style = LcTheme.type.bodyMuted, color = c.textMuted,
+            )
+
             if (d.inferences.isNotEmpty()) {
                 SectionLabel("What we inferred")
                 d.inferences.forEach { (inf, signals) ->
@@ -88,6 +100,7 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
                         signals = signals,
                         timeRange = Fmt.range(inf.start, inf.end),
                         ruleId = inf.ruleId,
+                        onClick = { onOpenItem(inf.id) },
                     )
                 }
             }
@@ -134,6 +147,27 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
             )
         }
     }
+}
+
+/** Nodes and typed links for the mini experience graph. */
+private fun graphOf(d: EventDetail): Pair<List<GraphNode>, List<GraphLink>> {
+    val evidenceIds = d.evidence.map { it.id }.toSet()
+    val nodes = buildList {
+        add(GraphNode(d.event.id, d.event.title, NodeKind.EVENT))
+        d.evidence.forEach { add(GraphNode(it.id, "${Fmt.time(it.startTime)} ${it.title}", NodeKind.EVIDENCE)) }
+        d.inferences.forEach { (i, _) -> add(GraphNode(i.id, inferenceTitle(i.kind).removePrefix("Likely "), NodeKind.INFERENCE)) }
+        d.conflicts.forEach { add(GraphNode(it.contradiction.id, "Conflict", NodeKind.CONFLICT)) }
+    }
+    val links = buildList {
+        d.evidence.forEach { add(GraphLink(it.id, d.event.id, NodeKind.EVIDENCE)) }
+        d.inferences.forEach { (i, _) ->
+            val sources = d.inferenceSources[i.id].orEmpty().filter { it in evidenceIds }
+            if (sources.isEmpty()) add(GraphLink(i.id, d.event.id, NodeKind.INFERENCE))
+            sources.forEach { add(GraphLink(i.id, it, NodeKind.INFERENCE)) }
+        }
+        d.conflicts.forEach { k -> k.sides.filter { it.id in evidenceIds }.forEach { add(GraphLink(k.contradiction.id, it.id, NodeKind.CONFLICT)) } }
+    }
+    return nodes to links
 }
 
 @Composable

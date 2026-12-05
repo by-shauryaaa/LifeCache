@@ -16,15 +16,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.lifecache.app.designsystem.components.AskBar
+import com.lifecache.app.designsystem.components.Tag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lifecache.app.designsystem.LcTheme
 import com.lifecache.app.ui.Fmt
 
-/** Home: Ask bar (Day 4), the days that have data, and links to other screens. */
+/** Home: Ask bar, the days that have data, and links to other screens. */
 @Composable
 fun HomeScreen(
+    onAsk: (String) -> Unit,
     onOpenDay: (String) -> Unit,
     onOpenSources: () -> Unit,
     onOpenOnboarding: () -> Unit,
@@ -51,18 +57,12 @@ fun HomeScreen(
                 }
             }
             item {
-                // Placeholder for the AskBar component (built on Day 4, D4.4).
-                Surface(
-                    shape = RoundedCornerShape(LcTheme.shapes.card),
-                    color = c.surfaceMuted,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        "Ask about your day — coming on Day 4",
-                        style = LcTheme.type.body,
-                        color = c.textMuted,
-                        modifier = Modifier.padding(s.lg),
-                    )
+                var question by rememberSaveable { mutableStateOf("") }
+                Column(verticalArrangement = Arrangement.spacedBy(s.sm)) {
+                    AskBar(value = question, onValueChange = { question = it }, onAsk = { onAsk(question.trim()) })
+                    EXAMPLES.forEach { q ->
+                        Tag(q, Modifier.clickable { onAsk(q) })
+                    }
                 }
             }
             item {
@@ -97,3 +97,10 @@ fun HomeScreen(
         }
     }
 }
+
+/** Questions that work on the demo days, one tap each. */
+private val EXAMPLES = listOf(
+    "What happened during my college presentation last Thursday?",
+    "Did I attend the lab session?",
+    "Where was I on Thursday morning?",
+)

@@ -338,3 +338,23 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
     - Leftover phone activity can chain into multi-hour groups on real days.
     - D3.1/D3.10/D3.11 (real Thursday) were covered on Day 2: no real morning capture, demo relies on DEMO data.
     - D3.12 (Figma) is replaced by the Claude Design canvas, which the DEV is polishing.
+
+- **[18:24] [CC]** : Day 4: Ask, narrator, Why, mini-graph (D4.1–D4.5, D4.7, D4.10).
+  - **`query/`** (pure Kotlin):
+    - `DateParser`: today, yesterday, day before yesterday, N days ago, last/this <weekday>, a bare weekday, last/this week, "3 Dec", "Dec 3", "3rd of December", ISO, d/m, plus morning/afternoon/evening/night. "last Thursday" = most recent Thursday strictly before today (same rule as the seed).
+    - `QueryEngine`: question → dates + keywords (stopwords dropped) → events scored by title (3), place (2), evidence words (1), with prefix/stem matching ("record" → "Recording"). A date but no keyword match → the whole day or part of it.
+    - `TemplateNarrator`: the event plus the same-place stay just before and after, told as lines: Arrived / Opened PowerPoint / Recorded audio / Took a photo / Likely shared a document / Left. Recorded and inferred lines are separate, each with refs, and conflicts come first as notes.
+  - **`AskRepository`:**
+    - With a date it loads those days. Without one, Room FTS4 (`term* OR term*`, active dataset only) finds the days, newest 14.
+    - `why(id)` returns evidence, inference or conflict with its provenance (edges both ways).
+  - **UI:**
+    - Home has an `AskBar` plus three one-tap example questions.
+    - New `AskScreen`: "Understood as…", headline + summary + "built in N ms, no AI", conflict notes, answer lines on the rail (solid recorded / dashed inferred, tap → Why), "Open full reconstruction", other matches.
+    - `WhyScreen` rewritten: evidence (reliability bar, time accuracy, GPS, original item, provenance chain, what it supports / is used by / conflicts with), inference (rule, explanation, confidence bar, every source signal with reliability bars, chain → event), conflict (both sides).
+    - `MiniGraph` (Canvas) on the Event screen: event in the centre, evidence around it in time order, inferences dashed and linked to their signals, conflicts red. Tap a node → Why.
+    - Inference cards open Why.
+  - **Tests:** `DateParserTest` (6) + `EvaluationTest` (11, the 10 GUIDE §11 questions + the conflict note) on both seeded days.
+    - The example question reproduces all six rows of the brief's table: 09:12 arrived, 09:40 opened presentation, 10:03 recorded audio, 10:21 photo, 10:45 shared document (inferred), 11:15 left.
+    - Suite 44/44.
+  - D4.6 was done on Day 3. D4.9 is skipped (Gemma NO-GO). D4.8 (apply design) is waiting on the DEV's canvas polish.
+  - **Not yet checked on the phone:** adb not connected.

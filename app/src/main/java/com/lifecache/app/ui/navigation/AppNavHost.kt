@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.lifecache.app.ui.screens.AskScreen
 import com.lifecache.app.ui.screens.EventScreen
 import com.lifecache.app.ui.screens.HomeScreen
 import com.lifecache.app.ui.screens.OnboardingScreen
@@ -20,10 +21,12 @@ object Routes {
     const val TIMELINE = "timeline/{dayKey}"
     const val EVENT = "event/{eventId}"
     const val WHY = "why/{itemId}"
+    const val ASK = "ask?q={q}"
 
     fun timeline(dayKey: String) = "timeline/$dayKey"
     fun event(eventId: String) = "event/${Uri.encode(eventId)}"
     fun why(itemId: String) = "why/${Uri.encode(itemId)}"
+    fun ask(question: String) = "ask?q=${Uri.encode(question)}"
 }
 
 @Composable
@@ -34,6 +37,7 @@ fun AppNavHost() {
     NavHost(navController = nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             HomeScreen(
+                onAsk = { nav.navigate(Routes.ask(it)) },
                 onOpenDay = { nav.navigate(Routes.timeline(it)) },
                 onOpenSources = { nav.navigate(Routes.SOURCES) },
                 onOpenOnboarding = { nav.navigate(Routes.ONBOARDING) },
@@ -55,7 +59,20 @@ fun AppNavHost() {
             )
         }
         composable(Routes.WHY) { entry ->
-            WhyScreen(itemId = entry.arguments?.getString("itemId").orEmpty(), onBack = back)
+            WhyScreen(
+                itemId = entry.arguments?.getString("itemId").orEmpty(),
+                onBack = back,
+                onOpenWhy = { nav.navigate(Routes.why(it)) },
+                onOpenEvent = { nav.navigate(Routes.event(it)) },
+            )
+        }
+        composable(Routes.ASK) { entry ->
+            AskScreen(
+                initialQuestion = entry.arguments?.getString("q").orEmpty(),
+                onBack = back,
+                onOpenEvent = { nav.navigate(Routes.event(it)) },
+                onOpenWhy = { nav.navigate(Routes.why(it)) },
+            )
         }
         composable(Routes.SOURCES) { SourcesScreen(onBack = back) }
         composable(Routes.ONBOARDING) { OnboardingScreen(onBack = back) }

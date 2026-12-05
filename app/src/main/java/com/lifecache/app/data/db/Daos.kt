@@ -34,6 +34,9 @@ interface ObservationDao {
     @Query("SELECT * FROM observation WHERE id = :id")
     suspend fun byId(id: String): ObservationEntity?
 
+    @Query("SELECT * FROM observation WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<String>): List<ObservationEntity>
+
     @Query("SELECT dayKey, COUNT(*) AS count FROM observation WHERE dataset = :dataset GROUP BY dayKey ORDER BY dayKey DESC")
     fun observeDaySummaries(dataset: Dataset): Flow<List<DaySummary>>
 
@@ -56,6 +59,9 @@ interface ObservationDao {
 
     @Query("SELECT DISTINCT dayKey FROM observation WHERE dataset = :dataset")
     suspend fun dayKeys(dataset: Dataset): List<String>
+
+    @Query("SELECT DISTINCT dayKey FROM observation WHERE id IN (:ids) ORDER BY dayKey DESC")
+    suspend fun dayKeysOf(ids: List<String>): List<String>
 
     /** Days that one source has rows on in a time range: the days a re-read will make dirty. */
     @Query("SELECT DISTINCT dayKey FROM observation WHERE dataset = :dataset AND source = :source AND startTime >= :from AND startTime < :to")
@@ -141,6 +147,31 @@ interface GraphDao {
 
     @Query("SELECT * FROM edge WHERE dataset = :dataset AND dayKey = :dayKey")
     fun observeEdges(dataset: Dataset, dayKey: String): Flow<List<EdgeEntity>>
+
+    @Query("SELECT * FROM event WHERE dataset = :dataset AND dayKey = :dayKey ORDER BY start")
+    suspend fun events(dataset: Dataset, dayKey: String): List<EventEntity>
+
+    @Query("SELECT * FROM inference WHERE dataset = :dataset AND dayKey = :dayKey ORDER BY start")
+    suspend fun inferences(dataset: Dataset, dayKey: String): List<InferenceEntity>
+
+    @Query("SELECT * FROM contradiction WHERE dataset = :dataset AND dayKey = :dayKey")
+    suspend fun contradictions(dataset: Dataset, dayKey: String): List<ContradictionEntity>
+
+    @Query("SELECT * FROM inference WHERE id = :id")
+    suspend fun inference(id: String): InferenceEntity?
+
+    @Query("SELECT * FROM contradiction WHERE id = :id")
+    suspend fun contradiction(id: String): ContradictionEntity?
+
+    /** Every edge touching one node, for the provenance chain in "Why?". */
+    @Query("SELECT * FROM edge WHERE fromId = :id OR toId = :id")
+    suspend fun edgesOf(id: String): List<EdgeEntity>
+
+    @Query("SELECT * FROM event WHERE id IN (:ids)")
+    suspend fun eventsByIds(ids: List<String>): List<EventEntity>
+
+    @Query("SELECT * FROM inference WHERE id IN (:ids)")
+    suspend fun inferencesByIds(ids: List<String>): List<InferenceEntity>
 
     @Query("SELECT * FROM event WHERE id = :id")
     fun observeEvent(id: String): Flow<EventEntity?>

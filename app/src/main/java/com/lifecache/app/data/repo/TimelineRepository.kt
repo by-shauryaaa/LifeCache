@@ -69,6 +69,9 @@ class TimelineRepository(
                     conflicts = conflicts,
                     score = Scorer.score(evidence),
                     placeLabels = places.associate { it.id to it.label },
+                    inferenceSources = inferences.associate { (i, _) ->
+                        i.id to day.edges.filter { it.fromId == i.id && it.type == EdgeType.DERIVED_FROM }.map { it.toId }
+                    },
                 )
             }
         }
@@ -113,4 +116,6 @@ data class EventDetail(
     val conflicts: List<ConflictView>,
     val score: Scorer.Score,
     val placeLabels: Map<String, String>,
+    /** Inference id → the observation ids it was derived from (for the mini-graph). */
+    val inferenceSources: Map<String, List<String>>,
 )

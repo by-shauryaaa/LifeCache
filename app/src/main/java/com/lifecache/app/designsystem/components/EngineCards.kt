@@ -2,6 +2,7 @@ package com.lifecache.app.designsystem.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -194,3 +195,80 @@ fun ContradictionBanner(
         }
     }
 }
+
+/**
+ * The Ask bar (GUIDE §12.1): one line of text, sent with the keyboard's search key or the button.
+ */
+@Composable
+fun AskBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onAsk: () -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Ask about your day…",
+) {
+    val c = LcTheme.colors
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LcTheme.spacing.sm)) {
+        androidx.compose.material3.OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.weight(1f),
+            placeholder = { Text(placeholder, color = c.textMuted) },
+            singleLine = true,
+            shape = RoundedCornerShape(LcTheme.shapes.card),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (value.isNotBlank()) onAsk() }),
+        )
+        androidx.compose.material3.Button(onClick = onAsk, enabled = value.isNotBlank()) { Text("Ask") }
+    }
+}
+
+/**
+ * One line of an answer. Evidence is solid, inference dashed with its confidence, a whole
+ * event shows its confidence badge. Tap to see where it came from.
+ */
+@Composable
+fun AnswerLine(
+    text: String,
+    kind: AnswerKind,
+    modifier: Modifier = Modifier,
+    timeRange: String? = null,
+    confidence: Double? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val c = LcTheme.colors
+    val s = LcTheme.spacing
+    val radius = LcTheme.shapes.card
+    val base = modifier.fillMaxWidth()
+    val framed = when (kind) {
+        AnswerKind.INFERENCE -> base
+            .background(c.inferenceContainer.copy(alpha = 0.55f), RoundedCornerShape(radius))
+            .drawBehind {
+                drawRoundRect(
+                    color = c.inference, cornerRadius = CornerRadius(radius.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f))),
+                )
+            }
+        AnswerKind.EVIDENCE, AnswerKind.EVENT -> base
+            .background(c.surface, RoundedCornerShape(radius))
+            .border(1.dp, c.evidence.copy(alpha = 0.55f), RoundedCornerShape(radius))
+    }
+    Column(
+        framed.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = s.md, vertical = s.sm),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when (kind) { AnswerKind.EVIDENCE -> "Recorded"; AnswerKind.INFERENCE -> "Inferred"; AnswerKind.EVENT -> "Event" },
+                style = LcTheme.type.label,
+                color = if (kind == AnswerKind.INFERENCE) c.inference else c.evidence,
+                modifier = Modifier.weight(1f),
+            )
+            if (confidence != null) ConfidenceBadge(confidence)
+        }
+        Text(text, style = LcTheme.type.body, color = c.text)
+        if (timeRange != null) Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
+    }
+}
+
+enum class AnswerKind { EVIDENCE, INFERENCE, EVENT }
