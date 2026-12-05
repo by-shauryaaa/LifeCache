@@ -175,18 +175,24 @@ object Clusterer {
         return Geo.distanceM(ref.lat!!, ref.lng!!, o.lat!!, o.lng!!) <= 2 * C.SAME_PLACE_M
     }
 
+    /** "Photos · Instagram", "Voice recording · WhatsApp", "Received images": what the group mostly was. */
     private fun titleFor(g: List<ObservationEntity>, placeId: String?, places: Map<String, KnownPlaceEntity>): String {
         Facts.placeLabel(placeId, places)?.let { return "At $it" }
-        if (g.any(Facts::isLocated)) return "Photos at an unnamed place"
-        if (g.any { it.source == Source.AUDIO }) return "Voice recording"
-        if (g.any { it.source == Source.PHOTO && !Facts.isReceived(it) }) return "Photos"
         val apps = g.filter { it.source == Source.APP_USAGE }
             .groupBy { it.title }
             .mapValues { (_, v) -> v.sumOf { Aligner.end(it) - it.startTime } }
             .entries.sortedByDescending { it.value }.map { it.key }
-        if (apps.isNotEmpty()) return apps.take(2).joinToString(" · ")
-        if (g.all { it.source == Source.SCREENSHOT }) return "Screenshots"
-        return g.first().title
+        val parts = buildList {
+            when {
+                g.any(Facts::isLocated) -> add("Photos at an unnamed place")
+                g.any { it.source == Source.AUDIO } -> add("Voice recording")
+                g.any { it.source == Source.PHOTO && !Facts.isReceived(it) } -> add("Photos")
+            }
+            addAll(apps)
+            if (isEmpty() && g.any { it.source == Source.SCREENSHOT }) add("Screenshots")
+            if (isEmpty() && g.any(Facts::isReceived)) add("Received images")
+        }
+        return parts.take(2).joinToString(" · ").ifEmpty { g.first().title }
     }
 
     /** [whole] minus [holes], as ordered pieces. */

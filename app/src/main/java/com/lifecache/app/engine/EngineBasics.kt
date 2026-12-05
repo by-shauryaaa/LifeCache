@@ -132,6 +132,11 @@ data class Span(val start: Long, val end: Long) {
 internal object Facts {
     private val received = Regex("received image", RegexOption.IGNORE_CASE)
 
+    private val canceled = Regex("""^\s*(cancel+ed|declined)\b""", RegexOption.IGNORE_CASE)
+
+    /** A calendar entry the organiser cancelled: not even intent any more, so the engine ignores it. */
+    fun isCanceled(o: ObservationEntity): Boolean = o.source == Source.CALENDAR && canceled.containsMatchIn(o.title)
+
     /** An image that came in a chat says nothing about where the user was. */
     fun isReceived(o: ObservationEntity): Boolean = o.text?.let { received.containsMatchIn(it) } == true
 

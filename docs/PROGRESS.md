@@ -322,3 +322,19 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
     - The day timeline now shows events on a solid rail and travel on a dashed one. It falls back to raw evidence if a day hasn't been built.
   - **Tests:** `ReconstructorTest`, 12 tests on both seeded days (events in order, evidence attachment, all five inference kinds, venue mismatch penalty and resolution, ghost event, determinism, scorer formula, aligner, clock mismatch, impossible overlap). Full suite 25/25.
   - **Not yet checked on the phone:** adb dropped before install.
+
+- **[18:05] [CC]** : Day 3 checked on the phone. Closing Day 3.
+  - Installed in place (DB backed up: `backup/2026-12-05-1752-*`, `-1754-*`).
+  - **First real build:** 23 REAL days, 211 events, 14 inferences, 0 conflicts. DEMO: 7 events, 6 inferences, 2 conflicts.
+    - On a real day, a calendar slot with a lot of phone use scored 0.93. Calendar entries with no other evidence stay at 0.50.
+  - **Fixed after the real data (`Reconstructor.VERSION` 2):**
+    - Groups of only received chat images are titled "Received images", not a filename.
+    - Group titles combine content and apps ("Photos · Instagram").
+    - Cancelled/declined calendar entries are dropped before clustering.
+    - 2 new tests; suite 27/27.
+  - **The DEV checked on the phone (Demo mode):** Thursday timeline, College presentation with the venue-mismatch banner, inferences, evidence and score bars, and picking "Photo" moves the event to Seminar Hall. Looks right.
+  - **Open:**
+    - Rebuild speed on the phone is ~250–500 ms/day (23 days in 11.7 s while a sync was running). The target is < 200 ms; tune in D5.4.
+    - Leftover phone activity can chain into multi-hour groups on real days.
+    - D3.1/D3.10/D3.11 (real Thursday) were covered on Day 2: no real morning capture, demo relies on DEMO data.
+    - D3.12 (Figma) is replaced by the Claude Design canvas, which the DEV is polishing.

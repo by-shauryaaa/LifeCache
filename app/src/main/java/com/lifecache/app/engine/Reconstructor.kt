@@ -26,7 +26,7 @@ data class DayGraph(
  */
 object Reconstructor {
     /** Bump when the engine's output changes, so the app rebuilds every stored day once. */
-    const val VERSION = 1
+    const val VERSION = 2
 
     fun eventId(clusterKey: String) = "EV:$clusterKey"
 
@@ -38,7 +38,7 @@ object Reconstructor {
         resolutions: List<ContradictionResolutionEntity>,
         zone: ZoneId,
     ): DayGraph {
-        val obs = observations.filter { it.dataset == dataset && it.dayKey == dayKey }
+        val obs = observations.filter { it.dataset == dataset && it.dayKey == dayKey && !Facts.isCanceled(it) }
         if (obs.isEmpty()) return DayGraph(emptyList(), emptyList(), emptyList(), emptyList())
         val placeMap = places.filter { it.dataset == dataset }.associateBy { it.id }
         val clusters = Clusterer.cluster(obs, placeMap)

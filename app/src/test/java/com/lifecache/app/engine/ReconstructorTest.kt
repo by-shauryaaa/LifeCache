@@ -179,4 +179,24 @@ class ReconstructorTest {
         val g = Reconstructor.buildDay(Dataset.DEMO, thu, obs + far, places, emptyList(), zone)
         assertTrue(g.contradictions.any { it.kind == ContradictionRules.IMPOSSIBLE_OVERLAP })
     }
+
+    @Test
+    fun canceledCalendarEntriesAreIgnored() {
+        val cal = obs.first { it.id == "demo:thu:cal:presentation" }
+        val canceled = cal.copy(id = "cx", title = "Canceled: Project Sync", placeId = null, text = null)
+        val g = Reconstructor.buildDay(Dataset.DEMO, thu, obs + canceled, places, emptyList(), zone)
+        assertFalse(g.events.any { it.title.startsWith("Canceled") })
+        assertFalse(g.edges.any { it.fromId == "cx" })
+    }
+
+    @Test
+    fun receivedImagesAloneAreTitledAsSuch() {
+        val evening = obs.first { it.id == "demo:thu:loc:hostel-pm" }.endTime!! + 3 * 3_600_000L
+        val received = ObservationEntity(
+            "rx", Dataset.DEMO, Source.PHOTO, evening, null, thu, 30, null, null, null, null,
+            "IMG-20261203-WA0001.jpg", "Received image (chat)", null, "rx", 0.30,
+        )
+        val g = Reconstructor.buildDay(Dataset.DEMO, thu, obs + received, places, emptyList(), zone)
+        assertEquals("Received images", g.events.last().title)
+    }
 }
