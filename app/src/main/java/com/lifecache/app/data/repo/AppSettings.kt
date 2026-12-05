@@ -2,6 +2,7 @@ package com.lifecache.app.data.repo
 
 import android.content.Context
 import com.lifecache.app.data.db.Dataset
+import com.lifecache.app.data.db.Source
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,14 +14,39 @@ class AppSettings(context: Context) {
     private val _demoMode = MutableStateFlow(prefs.getBoolean(KEY_DEMO, true))
     val demoMode: StateFlow<Boolean> = _demoMode.asStateFlow()
 
+    private val _enabledSources = MutableStateFlow(loadEnabledSources())
+    val enabledSources: StateFlow<Set<Source>> = _enabledSources.asStateFlow()
+
     fun setDemoMode(on: Boolean) {
         prefs.edit().putBoolean(KEY_DEMO, on).apply()
         _demoMode.value = on
     }
 
+    fun isSourceEnabled(source: Source): Boolean = source in _enabledSources.value
+
+    fun setSourceEnabled(source: Source, enabled: Boolean) {
+        if (source !in TOGGLEABLE_SOURCES) return
+        prefs.edit().putBoolean(sourceKey(source), enabled).apply()
+        _enabledSources.value = if (enabled) _enabledSources.value + source else _enabledSources.value - source
+    }
+
     fun datasetFor(demo: Boolean): Dataset = if (demo) Dataset.DEMO else Dataset.REAL
 
-    private companion object {
-        const val KEY_DEMO = "demo_mode"
+    private fun loadEnabledSources(): Set<Source> =
+        TOGGLEABLE_SOURCES.filter { prefs.getBoolean(sourceKey(it), true) }.toSet()
+
+    private fun sourceKey(source: Source): String = "$KEY_SOURCE_PREFIX${source.name}"
+
+    companion object {
+        private const val KEY_DEMO = "demo_mode"
+        private const val KEY_SOURCE_PREFIX = "source_enabled_"
+        val TOGGLEABLE_SOURCES: Set<Source> = setOf(
+            Source.PHOTO,
+            Source.SCREENSHOT,
+            Source.AUDIO,
+            Source.CALENDAR,
+            Source.APP_USAGE,
+            Source.LOCATION,
+        )
     }
 }

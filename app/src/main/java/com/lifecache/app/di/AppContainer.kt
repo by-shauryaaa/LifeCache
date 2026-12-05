@@ -26,5 +26,5 @@ class AppContainer(context: Context) {
     val seedIngestor: SeedIngestor by lazy { SeedIngestor(appContext, database) }
     val timelineRepository: TimelineRepository by lazy { TimelineRepository(database, settings) }
     val locationIngestor: LocationIngestor by lazy { LocationIngestor(database) }
-    val syncOrchestrator: SyncOrchestrator by lazy { SyncOrchestrator(appContext, database, locationIngestor) }
+    val syncOrchestrator: SyncOrchestrator by lazy { SyncOrchestrator(appContext, database, locationIngestor, settings) }
 }

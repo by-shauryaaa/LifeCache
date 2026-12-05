@@ -191,3 +191,61 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
     - The developer still has to say which app opens the slides (the Microsoft 365 app is mapped to DOCS).
     - Gemma smoke test (D2.9).
     - Per-source on/off switches on the Sources screen.
+
+- **[15:17] [CC]** : UI design pass, in place of the developer's own Figma frames. The developer will polish them in Figma.
+  - **Design decisions (developer, today):**
+    - Home is today's live timeline: a big "Tracking now" card on top, then today in reverse time, scrolling straight on into earlier days.
+    - A button in the dock opens the month view, a stamp calendar.
+    - Every photo in the app is a perforated stamp, never a plain rectangle. Cutouts were rejected.
+    - The theme follows the system light/dark setting.
+    - Depth comes from layering (stacked sheets, overlapping tilted stamps, dotted paper grid), not blur.
+  - **Special events, definition agreed but NOT built:** a stretch of time that breaks routine and has its own evidence. It qualifies in either of two ways:
+    - (1) A stay of about 1 h or more at a place that isn't usual. Usual places are named places plus anywhere stayed on about 3 or more separate days. Distance doesn't matter. A night away makes it a multi-day trip.
+    - (2) A burst of your own camera photos, e.g. about 8 or more in 2 h or about 3× the daily average, even at a usual place.
+    - Calendar entries, unusual hours and Maps/booking apps only raise the score.
+    - It is created after it ends and rechecked every sync. It shows its reasons on Why, and the user can keep or dismiss it.
+    - Titles come from a named place, then the overlapping calendar title, then a "Name this event?" prompt. No Geocoder, no internet (GUIDE §6 unchanged).
+  - **What was made:** `docs/design/`. `build-screens.mjs` (with `lib.mjs` + `styles.css`) generates `lifecache-screens.html`. Rebuild with `node docs/design/build-screens.mjs`. It contains 13 phone frames at 360 dp wide plus a tokens and components board:
+    - Onboarding
+    - Home Today
+    - Home scrolled into yesterday (special moment + "doesn't add up" card)
+    - Month
+    - Event (full scroll)
+    - Why drawer
+    - Special event (collage)
+    - Special event route + days
+    - Ask answer
+    - Sources
+    - Dark Home, Month and Event
+  - The board maps to `LcColors` / `LcType` / `LcShapes` and the GUIDE §12.1 components. It covers stamp variants: own photo with a postmark, received chat image faded with FORWARDED, screenshot on grey paper, inferred moment as a dashed ghost.
+  - Fonts: Instrument Serif (display), Inter (UI), JetBrains Mono (times, rules, counts).
+  - Checked every frame with headless Edge screenshots, in light and dark.
+  - **Imported into Figma** as editable layers with `html_to_figma`: file "LifeCache · Screens v0.1" (https://www.figma.com/design/yJZDvvxTcVyMjLFmVdktPv). It was created under the Figma account connected to Claude, which is named differently from the developer, with a View seat. Spot-checked the Home frame in Figma: fonts and stamps came through.
+  - **Not done:** nothing is applied to the Compose code yet. The stamp shape needs a Compose `Shape`, with the same perforation math as `perfPath` in `lib.mjs`. Sample photos in the stamps are flat SVG illustrations, placeholders for real photos.
+
+- **[15:40] [CC]** : The developer wanted the screens as Claude Design frames, not an HTML file. Moved them onto a Claude Design canvas: **"LifeCache Screens"** (https://claude.ai/artifact/2yLJ35au6sXYDwcb7fHmNr).
+  - It has 14 artboards in four labelled rows:
+    - Daily flow: Home (entry), Home scrolled, Month, Ask, Onboarding
+    - Events: Event, Why, Special event, Special event route, Sources
+    - Dark mode: Home, Month, Event
+    - Tokens & components
+  - A sticky note on the canvas holds the design rules. Every artboard has a **Dark** tweak.
+  - New `docs/design/build-canvas.mjs` builds the artboard files from the same screen functions as `build-screens.mjs`, so the two stay in sync.
+  - Run it twice:
+    - pass 1 writes a page that measures the tall frames;
+    - pass 2, `node docs/design/build-canvas.mjs <outRoot> <heights.json>`, writes `project/*.dc.html` + `canvas.json`.
+  - Changes made for the Design format, also applied to the HTML version:
+    - Controls are real `<button>`s with labels, and the Ask bar is a real input.
+    - No fake status bars.
+    - No ✦ characters; they're now icons.
+    - Text colours darkened to pass 4.5:1: ink3 #6F6A61, plus darker tint inks.
+  - The canvas wasn't screenshotted or checked in a browser after publishing (the Design type says not to unless asked).
+  - Pod is the only Design System in the account and isn't a default. It wasn't used, because LifeCache has its own look.
+  - The earlier Figma file still exists in the connected Figma account.
+
+- **[16:05] [AGY]** : Finished the remaining Day 2 code item (**D2.7** per-source on/off toggles).
+  - Added per-source enablement flags (`PHOTO`, `SCREENSHOT`, `AUDIO`, `CALENDAR`, `APP_USAGE`, `LOCATION`) to `AppSettings`.
+  - Updated `MediaStoreIngestor.images` so photos and screenshots can be toggled and watermarked independently without missing items when re-enabled.
+  - Updated `SyncOrchestrator` to skip disabled sources without advancing their watermarks (reported as `off` in sync summary).
+  - Wired per-source `Switch` toggles into `SourcesScreen` (and guarded "Start tracking" when Location is paused).
+  - Verified `.\gradlew assembleDebug testDebugUnitTest` passes. Still blocked on hardware/model for `D2.9` (Gemma smoke test) and `D2.10` (phone prep).

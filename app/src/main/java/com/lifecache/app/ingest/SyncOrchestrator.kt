@@ -8,6 +8,7 @@ import com.lifecache.app.data.db.LifeCacheDatabase
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
 import com.lifecache.app.data.db.SyncStateEntity
+import com.lifecache.app.data.repo.AppSettings
 import com.lifecache.app.ingest.location.LocationIngestor
 import com.lifecache.app.ingest.seed.toFts
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ class SyncOrchestrator(
     private val context: Context,
     private val db: LifeCacheDatabase,
     private val location: LocationIngestor,
+    private val settings: AppSettings,
 ) {
     private val media = MediaStoreIngestor(context)
     private val calendar = CalendarIngestor(context)
@@ -49,42 +51,82 @@ class SyncOrchestrator(
             val counts = linkedMapOf<String, Int>()
             val places = db.knownPlaceDao().all(Dataset.REAL)
 
-            step(counts, "Photos", Permissions.photos(context) != Permissions.Access.DENIED) {
-                // When photo parsing changes, re-read the lookback once (same IDs, so rows are replaced).
-                val rescan = prefs.getInt(KEY_MEDIA_VERSION, 0) < MEDIA_INGEST_VERSION
-                val since = (if (rescan) null else watermark(Source.PHOTO)) ?: (now - FIRST_SYNC_LOOKBACK_MS)
-                val items = media.images(since, places)
-                upsert(items)
-                setWatermark(Source.PHOTO, now)
-                prefs.edit().putInt(KEY_MEDIA_VERSION, MEDIA_INGEST_VERSION).apply()
-                items.size
+            val photosEnabled = settings.isSourceEnabled(Source.PHOTO)
+            val screenshotsEnabled = settings.isSourceEnabled(Source.SCREENSHOT)
+            val photosAllowed = Permissions.photos(context) != Permissions.Access.DENIED
+            when {
+                !photosEnabled && !screenshotsEnabled -> {
+                    counts["Photos"] = DISABLED
+                    counts["Screenshots"] = DISABLED
+                }
+                !photosAllowed -> {
+                    counts["Photos"] = if (photosEnabled) NOT_ALLOWED else DISABLED
+                    counts["Screenshots"] = if (screenshotsEnabled) NOT_ALLOWED else DISABLED
+                }
+                else -> runCatching {
+                    // When photo parsing changes, re-read the lookback once (same IDs, so rows are replaced).
+                    val rescan = photosEnabled && prefs.getInt(KEY_MEDIA_VERSION, 0) < MEDIA_INGEST_VERSION
+                    val sincePhotos = (if (rescan) null else watermark(Source.PHOTO)) ?: (now - FIRST_SYNC_LOOKBACK_MS)
+                    val sinceScreenshots = watermark(Source.SCREENSHOT) ?: (now - FIRST_SYNC_LOOKBACK_MS)
+                    val items = media.images(
+                        sincePhotos = sincePhotos,
+                        places = places,
+                        includePhotos = photosEnabled,
+                        includeScreenshots = screenshotsEnabled,
+                        sinceScreenshots = sinceScreenshots,
+                    )
+                    upsert(items)
+                    if (photosEnabled) {
+                        setWatermark(Source.PHOTO, now)
+                        prefs.edit().putInt(KEY_MEDIA_VERSION, MEDIA_INGEST_VERSION).apply()
+                        counts["Photos"] = items.count { it.source == Source.PHOTO }
+                    } else {
+                        counts["Photos"] = DISABLED
+                    }
+                    if (screenshotsEnabled) {
+                        setWatermark(Source.SCREENSHOT, now)
+                        counts["Screenshots"] = items.count { it.source == Source.SCREENSHOT }
+                    } else {
+                        counts["Screenshots"] = DISABLED
+                    }
+                }.onFailure {
+                    Log.e(TAG, "Photos/Screenshots sync failed", it)
+                    counts["Photos"] = if (photosEnabled) FAILED else DISABLED
+                    counts["Screenshots"] = if (screenshotsEnabled) FAILED else DISABLED
+                }
             }
-            step(counts, "Recordings", Permissions.audio(context)) {
+
+            step(counts, "Recordings", settings.isSourceEnabled(Source.AUDIO), Permissions.audio(context)) {
                 val since = watermark(Source.AUDIO) ?: (now - FIRST_SYNC_LOOKBACK_MS)
                 val items = media.audio(since)
                 upsert(items)
                 setWatermark(Source.AUDIO, now)
                 items.size
             }
-            step(counts, "Calendar", Permissions.calendar(context)) {
+            step(counts, "Calendar", settings.isSourceEnabled(Source.CALENDAR), Permissions.calendar(context)) {
                 val from = now - FIRST_SYNC_LOOKBACK_MS
                 val to = now + CALENDAR_AHEAD_MS
                 replaceWindow(Source.CALENDAR, from, to, calendar.window(from, to, places))
                     .also { setWatermark(Source.CALENDAR, now) }
             }
-            step(counts, "App usage", Permissions.usageAccess(context)) {
+            step(counts, "App usage", settings.isSourceEnabled(Source.APP_USAGE), Permissions.usageAccess(context)) {
                 // Re-read from a bit before the last sync, so sessions open at that moment get completed.
                 val from = maxOf(now - USAGE_MAX_LOOKBACK_MS, (watermark(Source.APP_USAGE) ?: 0L) - USAGE_OVERLAP_MS)
                 replaceWindow(Source.APP_USAGE, from, now, usage.window(from, now))
                     .also { setWatermark(Source.APP_USAGE, now) }
             }
-            step(counts, "Stay points", true) {
+            step(counts, "Stay points", settings.isSourceEnabled(Source.LOCATION), true) {
                 location.rebuild(from = now - STAY_REBUILD_MS, to = now + 1)
                     .also { setWatermark(Source.LOCATION, now) }
             }
 
             val summary = counts.entries.joinToString(" · ") { (k, v) ->
-                when (v) { FAILED -> "$k: failed"; NOT_ALLOWED -> "$k: not allowed"; else -> "$k: $v" }
+                when (v) {
+                    FAILED -> "$k: failed"
+                    NOT_ALLOWED -> "$k: not allowed"
+                    DISABLED -> "$k: off"
+                    else -> "$k: $v"
+                }
             }
             _status.value = Status(running = false, lastSync = now, summary = summary)
             Log.i(TAG, "Sync done: $summary")
@@ -96,12 +138,22 @@ class SyncOrchestrator(
     }
 
     /**
-     * One failing source must not stop the others. Without permission the step is skipped and its
-     * watermark is NOT moved, so the first real sync after granting still reads the full lookback.
+     * One failing source must not stop the others. When disabled or without permission the step
+     * is skipped and its watermark is NOT moved, so re-enabling/granting later still reads the
+     * full lookback.
      */
-    private suspend fun step(counts: MutableMap<String, Int>, name: String, allowed: Boolean, block: suspend () -> Int) {
-        counts[name] = if (!allowed) NOT_ALLOWED
-        else runCatching { block() }.getOrElse { Log.e(TAG, "$name sync failed", it); FAILED }
+    private suspend fun step(
+        counts: MutableMap<String, Int>,
+        name: String,
+        enabled: Boolean,
+        allowed: Boolean,
+        block: suspend () -> Int,
+    ) {
+        counts[name] = when {
+            !enabled -> DISABLED
+            !allowed -> NOT_ALLOWED
+            else -> runCatching { block() }.getOrElse { Log.e(TAG, "$name sync failed", it); FAILED }
+        }
     }
 
     private suspend fun upsert(items: List<ObservationEntity>) {
@@ -138,6 +190,7 @@ class SyncOrchestrator(
         const val MEDIA_INGEST_VERSION = 2
         const val FAILED = -1
         const val NOT_ALLOWED = -2
+        const val DISABLED = -3
         const val DAY_MS = 24 * 3_600_000L
         const val FIRST_SYNC_LOOKBACK_MS = 14 * DAY_MS
         const val CALENDAR_AHEAD_MS = 7 * DAY_MS

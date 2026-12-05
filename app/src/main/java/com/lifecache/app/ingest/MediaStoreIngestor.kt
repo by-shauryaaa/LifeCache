@@ -26,9 +26,22 @@ import java.time.format.DateTimeFormatter
  */
 class MediaStoreIngestor(private val context: Context) {
 
-    /** Images changed after [sinceMillis]. */
-    fun images(sinceMillis: Long, places: List<KnownPlaceEntity>, zone: ZoneId = ZoneId.systemDefault()): List<ObservationEntity> {
+    /** Images changed after their respective watermarks. */
+    fun images(
+        sincePhotos: Long,
+        places: List<KnownPlaceEntity>,
+        zone: ZoneId = ZoneId.systemDefault(),
+        includePhotos: Boolean = true,
+        includeScreenshots: Boolean = true,
+        sinceScreenshots: Long = sincePhotos,
+    ): List<ObservationEntity> {
+        if (!includePhotos && !includeScreenshots) return emptyList()
         if (Permissions.photos(context) == Permissions.Access.DENIED) return emptyList()
+        val querySince = when {
+            includePhotos && includeScreenshots -> minOf(sincePhotos, sinceScreenshots)
+            includePhotos -> sincePhotos
+            else -> sinceScreenshots
+        }
         val canReadGps = Permissions.mediaLocation(context)
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
@@ -39,7 +52,7 @@ class MediaStoreIngestor(private val context: Context) {
             MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
         )
         val out = mutableListOf<ObservationEntity>()
-        query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, sinceMillis)?.use { c ->
+        query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, querySince)?.use { c ->
             val idCol = c.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val nameCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
             val takenCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
@@ -49,16 +62,23 @@ class MediaStoreIngestor(private val context: Context) {
             while (c.moveToNext()) {
                 // One bad item must never stop the whole sync.
                 runCatching {
-                    val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(idCol))
-                    val name = c.getString(nameCol) ?: "Image"
                     val where = "${c.getString(pathCol).orEmpty()} ${c.getString(bucketCol).orEmpty()}"
                     val isScreenshot = where.contains("screenshot", ignoreCase = true)
+                    if (isScreenshot && !includeScreenshots) return@runCatching
+                    if (!isScreenshot && !includePhotos) return@runCatching
+
+                    val modSec = c.getLong(modCol)
+                    val sourceSince = if (isScreenshot) sinceScreenshots else sincePhotos
+                    if (modSec <= sourceSince / 1000) return@runCatching
+
+                    val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(idCol))
+                    val name = c.getString(nameCol) ?: "Image"
                     // Images that arrived in a chat (EXIF stripped) say nothing about where YOU were.
                     val isReceived = !isScreenshot && (where.contains("whatsapp", ignoreCase = true) || RECEIVED_NAME.matches(name))
                     val exif = if (isScreenshot || isReceived) null else readExif(uri, canReadGps, zone)
 
                     val takenMs = c.getLong(takenCol).takeIf { it > 0 }
-                    val modifiedMs = c.getLong(modCol) * 1000 // seconds -> millis
+                    val modifiedMs = modSec * 1000 // seconds -> millis
                     val (start, uncertainty) = when {
                         exif?.time != null -> exif.time to 2
                         takenMs != null -> takenMs to 30

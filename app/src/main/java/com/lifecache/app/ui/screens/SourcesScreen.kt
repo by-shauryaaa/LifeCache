@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lifecache.app.data.db.Source
+import com.lifecache.app.data.repo.AppSettings
 import com.lifecache.app.designsystem.LcTheme
 import com.lifecache.app.designsystem.components.label
 import com.lifecache.app.ingest.Permissions
@@ -39,6 +40,7 @@ import kotlinx.coroutines.withContext
 fun SourcesScreen(onBack: () -> Unit) {
     val container = appContainer()
     val demo by container.settings.demoMode.collectAsStateWithLifecycle()
+    val enabledSources by container.settings.enabledSources.collectAsStateWithLifecycle()
     val counts by container.timelineRepository.sourceCounts.collectAsStateWithLifecycle(emptyList())
     val places by container.timelineRepository.places.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
@@ -72,9 +74,35 @@ fun SourcesScreen(onBack: () -> Unit) {
             Text("Evidence by source", style = LcTheme.type.label, color = c.textMuted)
             val bySource = counts.associate { it.source to it.count }
             Source.entries.forEach { src ->
-                Row(Modifier.fillMaxWidth()) {
-                    Text(src.label(), style = LcTheme.type.body, color = c.text, modifier = Modifier.weight(1f))
+                val toggleable = src in AppSettings.TOGGLEABLE_SOURCES
+                val enabled = src in enabledSources
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(s.sm),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            src.label(),
+                            style = LcTheme.type.body,
+                            color = if (!toggleable || enabled) c.text else c.textMuted,
+                        )
+                        if (!toggleable) {
+                            Text("Synthetic demo only", style = LcTheme.type.bodyMuted, color = c.textMuted)
+                        } else if (!enabled) {
+                            Text("Sync paused", style = LcTheme.type.bodyMuted, color = c.textMuted)
+                        }
+                    }
                     Text("${bySource[src] ?: 0}", style = LcTheme.type.mono, color = c.textMuted)
+                    if (toggleable) {
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = { on ->
+                                container.settings.setSourceEnabled(src, on)
+                                status = "${src.label()} sync ${if (on) "enabled" else "paused"}."
+                            },
+                        )
+                    }
                 }
             }
             HorizontalDivider(color = c.outline)
@@ -131,11 +159,15 @@ private fun TrackingSection(onStatus: (String) -> Unit) {
             }
         } else {
             Button(onClick = {
-                if (Permissions.location(context) == Permissions.Access.DENIED) {
-                    onStatus("Allow location on the Permissions screen first.")
-                } else {
-                    LocationTrackerService.start(context)
-                    onStatus("Tracking started. Look for the LifeCache notification.")
+                when {
+                    !container.settings.isSourceEnabled(Source.LOCATION) ->
+                        onStatus("Location source is paused. Turn it on below first.")
+                    Permissions.location(context) == Permissions.Access.DENIED ->
+                        onStatus("Allow location on the Permissions screen first.")
+                    else -> {
+                        LocationTrackerService.start(context)
+                        onStatus("Tracking started. Look for the LifeCache notification.")
+                    }
                 }
             }) { Text("Start tracking") }
         }
