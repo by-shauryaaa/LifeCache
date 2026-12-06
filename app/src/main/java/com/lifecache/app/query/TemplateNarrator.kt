@@ -6,6 +6,7 @@ import com.lifecache.app.data.db.InferenceEntity
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
 import com.lifecache.app.engine.AppPurposes
+import com.lifecache.app.engine.Calendars
 import com.lifecache.app.engine.Clusterer
 import com.lifecache.app.engine.InferenceRules
 import com.lifecache.app.engine.Scorer
@@ -191,7 +192,8 @@ object TemplateNarrator {
         val minutes = o.endTime?.let { ((it - o.startTime) / 60_000).coerceAtLeast(1) }
         return when (o.source) {
             Source.CALENDAR -> "Calendar: ${o.title}" + (o.endTime?.let { ", ${t(o.startTime)}–${t(it)}" } ?: "") +
-                ((place ?: o.text)?.let { " at $it" } ?: "")
+                ((place ?: Calendars.location(o))?.let { " at $it" } ?: "") +
+                (Calendars.calendar(o)?.let { " ($it)" } ?: "")
             Source.APP_USAGE -> when (o.appCategory) {
                 AppCategory.SLIDES -> "Opened ${o.title} (slides)" + (o.endTime?.let { ", open until ${t(it)}" } ?: "")
                 AppCategory.DOCS -> "Opened ${o.title} (documents)" + (o.endTime?.let { ", open until ${t(it)}" } ?: "")

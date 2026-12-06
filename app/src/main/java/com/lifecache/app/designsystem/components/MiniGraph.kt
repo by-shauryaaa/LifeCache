@@ -54,7 +54,8 @@ fun MiniGraph(
         val evidence = nodes.filter { it.kind == NodeKind.EVIDENCE }
         evidence.forEachIndexed { i, n ->
             val a = -PI / 2 + 2 * PI * i / evidence.size.coerceAtLeast(1)
-            out[n.id] = Offset(center.x + (w * 0.40f) * cos(a).toFloat(), center.y + (h * 0.38f) * sin(a).toFloat())
+            // A narrower ring leaves room for the labels outside it.
+            out[n.id] = Offset(center.x + (w * 0.24f) * cos(a).toFloat(), center.y + (h * 0.38f) * sin(a).toFloat())
         }
         // Inferences and conflicts sit between the centre and the evidence they point at.
         nodes.filter { it.kind == NodeKind.INFERENCE || it.kind == NodeKind.CONFLICT }.forEachIndexed { i, n ->
@@ -113,11 +114,19 @@ fun MiniGraph(
                 NodeKind.CONFLICT -> drawCircle(c.conflict, 7.dp.toPx(), p)
             }
             val style = if (n.kind == NodeKind.EVENT) titleStyle else labelStyle
-            val maxW = (if (n.kind == NodeKind.EVENT) 140.dp else 84.dp).toPx().toInt()
+            val maxW = (if (n.kind == NodeKind.EVENT) 160.dp else 110.dp).toPx().toInt()
             val text = measurer.measure(n.label, style, overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = Constraints(maxWidth = maxW))
-            val top = p.y + (if (n.kind == NodeKind.EVENT) 18.dp else 10.dp).toPx()
-            val left = (p.x - text.size.width / 2).coerceIn(0f, size.width - text.size.width)
-            drawText(text, topLeft = Offset(left, top.coerceAtMost(size.height - text.size.height)))
+            val gap = 10.dp.toPx()
+            val (left, top) = when (n.kind) {
+                // The event's name under it; evidence labels outside the ring, away from the centre.
+                NodeKind.EVENT -> (p.x - text.size.width / 2) to (p.y + 18.dp.toPx())
+                NodeKind.EVIDENCE -> (if (p.x < size.width / 2) p.x - gap - text.size.width else p.x + gap) to (p.y - text.size.height / 2)
+                else -> (p.x - text.size.width / 2) to (p.y + 10.dp.toPx())
+            }
+            drawText(
+                text,
+                topLeft = Offset(left.coerceIn(0f, size.width - text.size.width), top.coerceIn(0f, size.height - text.size.height)),
+            )
         }
     }
 }

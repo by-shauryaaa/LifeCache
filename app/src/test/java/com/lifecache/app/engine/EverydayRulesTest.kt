@@ -201,6 +201,50 @@ class EverydayRulesTest {
         assertTrue(g.edges.any { it.fromId == travel.id && it.toId == "maps" && it.type == EdgeType.DERIVED_FROM })
     }
 
+    // ---- Calendar names ----
+
+    private val hostel = com.lifecache.app.data.db.KnownPlaceEntity("p:hostel", Dataset.REAL, "Maple Hostel", 28.61, 77.20, 150.0)
+
+    private fun stay(from: String, to: String) = ObservationEntity(
+        "stay:$from", Dataset.REAL, Source.LOCATION, at(from), at(to), dayKey, 0, 28.61, 77.20, 20f, hostel.id,
+        "Stay", null, null, "loc:$from", 0.8,
+    )
+
+    private fun calendarIn(name: String, title: String, from: String, to: String) =
+        calendar("cal:$title", title, from, to).copy(text = Calendars.text(null, name))
+
+    private fun buildAt(vararg obs: ObservationEntity) =
+        Reconstructor.buildDay(Dataset.REAL, dayKey, obs.toList(), listOf(hostel), emptyList(), zone)
+
+    @Test fun classAtTheHostel_isAGhostEvent_andTheStayDoesNotSupportIt() {
+        val g = buildAt(calendarIn("Classes", "PHYSICS LAB", "14:00", "15:30"), stay("13:00", "17:00"))
+        val lab = g.events.single { it.title == "Class · PHYSICS LAB" }
+        val ghost = g.contradictions.single()
+        assertEquals(ContradictionRules.GHOST_EVENT, ghost.kind)
+        assertTrue(ghost.explanation.startsWith("Classes calendar says PHYSICS LAB, 14:00–15:30, but you were at Maple Hostel"))
+        assertEquals(0.25, lab.confidence, 1e-9) // calendar alone (0.50) minus the unresolved conflict
+        assertTrue(g.edges.none { it.toId == lab.id && it.type == EdgeType.SUPPORTS && it.fromId.startsWith("stay:") })
+        assertTrue(g.events.any { it.title == "At Maple Hostel" && it.start == at("13:00") && it.end == at("17:00") })
+    }
+
+    @Test fun nonClassCalendarWithoutAPlace_isNotRaisedByWhereYouWere() {
+        val g = buildAt(calendarIn("Personal", "Call mom", "14:15", "15:00"), stay("13:00", "17:00"))
+        assertEquals(0.5, g.events.single { it.title == "Call mom" }.confidence, 1e-9)
+        assertTrue(g.contradictions.isEmpty())
+    }
+
+    @Test fun birthdaysAndHolidays_areNotEvents() {
+        val g = buildAt(calendarIn("Birthdays", "Riya's birthday", "10:00", "11:00"), calendarIn("Holidays in India", "Guru Nanak Jayanti", "09:00", "10:00"))
+        assertTrue(g.events.isEmpty())
+    }
+
+    @Test fun calendarText_keepsLocationAndCalendarApart() {
+        val o = calendar("x", "Maths", "09:00", "09:50").copy(text = Calendars.text("Room 204", "Classes"))
+        assertEquals("Room 204", Calendars.location(o))
+        assertEquals("Classes", Calendars.calendar(o))
+        assertEquals(Calendars.Kind.CLASS, Calendars.kindOf(o))
+    }
+
     // ---- D6.C grouping ----
 
     @Test fun backgroundApps_foldIntoPhoneUse_notActivityEvents() {

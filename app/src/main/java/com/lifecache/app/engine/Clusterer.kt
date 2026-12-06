@@ -93,15 +93,17 @@ object Clusterer {
         val calendarClusters = calendars.map { cal ->
             val slot = calendarSpan(cal)
             val target = cal.placeId?.let(places::get)
-            val support = visits.filter { v ->
-                v.span.overlaps(slot) && (target == null || v.stays.any { Facts.agreesWith(it, target, places) })
+            // Only a stay at the slot's own place supports it. A slot with no place (most class
+            // timetables) gets nothing from wherever you happened to be: that proves nothing.
+            val support = if (target == null) emptyList() else visits.filter { v ->
+                v.span.overlaps(slot) && v.stays.any { Facts.agreesWith(it, target, places) }
             }
             agreeing[cal.id] = support
             val stayMembers = support.flatMap { v -> v.stays.filter { Facts.span(it).overlaps(slot) } }
             Cluster(
                 key = cal.id,
                 kind = Kind.CALENDAR,
-                title = cal.title,
+                title = if (Calendars.kindOf(cal) == Calendars.Kind.CLASS) "Class · ${cal.title}" else cal.title,
                 start = slot.start,
                 end = slot.end,
                 placeId = cal.placeId ?: stayMembers.firstOrNull()?.placeId,
@@ -386,7 +388,7 @@ object Scorer {
         eventId.startsWith("EV:stay:") -> Clusterer.Kind.STAY
         eventId.startsWith("EV:purpose:") -> Clusterer.Kind.PURPOSE
         eventId.startsWith("EV:phone:") -> Clusterer.Kind.PHONE
-        evidence.any { it.source == Source.CALENDAR && it.startTime == start && it.title == title } -> Clusterer.Kind.CALENDAR
+        evidence.any { it.source == Source.CALENDAR && it.startTime == start && title.endsWith(it.title) } -> Clusterer.Kind.CALENDAR
         evidence.any(Facts::isLocated) -> Clusterer.Kind.PHOTOS
         else -> Clusterer.Kind.ACTIVITY
     }

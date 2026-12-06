@@ -27,7 +27,7 @@ data class DayGraph(
  */
 object Reconstructor {
     /** Bump when the engine's output changes, so the app rebuilds every stored day once. */
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun eventId(clusterKey: String) = "EV:$clusterKey"
 
@@ -41,7 +41,7 @@ object Reconstructor {
     ): DayGraph {
         // Every app gets its purpose from the shared resolver (rows saved before the map existed
         // included), and system screens are dropped: they aren't something the user was doing.
-        val obs = observations.filter { it.dataset == dataset && it.dayKey == dayKey && !Facts.isCanceled(it) }
+        val obs = observations.filter { it.dataset == dataset && it.dayKey == dayKey && !Facts.isCanceled(it) && !Calendars.isNotAnEvent(it) }
             .map(AppPurposes::resolve)
             .filter { it.appCategory != AppCategory.SYSTEM }
         if (obs.isEmpty()) return DayGraph(emptyList(), emptyList(), emptyList(), emptyList())

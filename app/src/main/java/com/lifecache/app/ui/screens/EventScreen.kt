@@ -13,6 +13,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -28,6 +30,7 @@ import com.lifecache.app.designsystem.components.ConfidenceBadge
 import com.lifecache.app.designsystem.components.ConflictSide
 import com.lifecache.app.designsystem.components.ContradictionBanner
 import com.lifecache.app.designsystem.components.EvidenceCard
+import com.lifecache.app.designsystem.components.EvidenceGroupCard
 import com.lifecache.app.designsystem.components.GraphLink
 import com.lifecache.app.designsystem.components.GraphNode
 import com.lifecache.app.designsystem.components.InferenceCard
@@ -85,7 +88,7 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
 
             SectionLabel("Experience graph")
             val (nodes, links) = remember(d) { graphOf(d) }
-            MiniGraph(nodes, links, onTap = { n -> if (n.kind != NodeKind.EVENT) onOpenItem(n.id) })
+            MiniGraph(nodes, links, onTap = { n -> if (n.kind != NodeKind.EVENT) onOpenItem(itemOf(d, n.id)) })
             Text(
                 "Solid: recorded evidence · dashed: inferred, linked to its signals · red: sources disagree. Tap a dot.",
                 style = LcTheme.type.bodyMuted, color = c.textMuted,
@@ -107,16 +110,41 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
             }
 
             SectionLabel("Evidence (${d.evidence.size})")
-            d.evidence.forEach { o ->
-                EvidenceCard(
-                    title = o.title,
-                    source = o.source,
-                    timeRange = Fmt.range(o.startTime, o.endTime),
-                    place = o.placeId?.let { d.placeLabels[it] },
-                    detail = o.text,
-                    media = mediaOf(o),
-                    onClick = { onOpenItem(o.id) },
-                )
+            evidenceGroups(d).forEach { g ->
+                if (g.items.size == 1) {
+                    val o = g.items.single()
+                    EvidenceCard(
+                        title = o.title,
+                        source = o.source,
+                        timeRange = Fmt.range(o.startTime, o.endTime),
+                        place = o.placeId?.let { d.placeLabels[it] },
+                        detail = o.text,
+                        media = mediaOf(o),
+                        onClick = { onOpenItem(o.id) },
+                    )
+                } else {
+                    var open by remember(g.key) { mutableStateOf(false) }
+                    EvidenceGroupCard(
+                        title = g.label,
+                        source = g.source,
+                        count = g.items.size,
+                        timeRange = Fmt.range(g.items.minOf { it.startTime }, g.items.maxOf { it.endTime ?: it.startTime }),
+                        media = g.items.mapNotNull(::mediaOf),
+                        expanded = open,
+                        onToggle = { open = !open },
+                    )
+                    if (open) g.items.forEach { o ->
+                        EvidenceCard(
+                            title = o.title,
+                            source = o.source,
+                            timeRange = Fmt.range(o.startTime, o.endTime),
+                            place = o.placeId?.let { d.placeLabels[it] },
+                            media = mediaOf(o),
+                            modifier = Modifier.padding(start = s.lg),
+                            onClick = { onOpenItem(o.id) },
+                        )
+                    }
+                }
             }
 
             HorizontalDivider(color = c.outline)
@@ -151,26 +179,62 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
     }
 }
 
-/** Nodes and typed links for the mini experience graph. */
+/** Evidence of one kind: every WhatsApp session, every photo, each calendar entry on its own. */
+private data class EvidenceGroup(val key: String, val label: String, val source: Source, val items: List<ObservationEntity>) {
+    /** A single item keeps its own id (tap opens it); a group gets its own. */
+    val id: String get() = items.singleOrNull()?.id ?: "group:$key"
+}
+
+/**
+ * Groups an event's evidence so a busy event reads as "WhatsApp ×18" instead of 18 dots/cards.
+ * Calendar, location, photos and recordings come first; past [max] groups the rest of the apps
+ * share one "Other apps" group.
+ */
+private fun evidenceGroups(d: EventDetail, max: Int = 9): List<EvidenceGroup> {
+    fun keyOf(o: ObservationEntity): Pair<String, String> = when (o.source) {
+        Source.CALENDAR -> "cal:${o.id}" to o.title
+        Source.LOCATION -> "loc:${o.placeId}" to (o.placeId?.let { d.placeLabels[it] } ?: "Location")
+        Source.PHOTO -> if (o.text?.contains("received image", ignoreCase = true) == true) "received" to "Received images" else "photos" to "Photos"
+        Source.SCREENSHOT -> "shots" to "Screenshots"
+        Source.AUDIO -> "audio" to "Recordings"
+        Source.APP_USAGE -> "app:${o.title}" to o.title
+        Source.MESSAGE -> "msg" to "Messages"
+    }
+    val groups = d.evidence.groupBy { keyOf(it) }.map { (k, items) -> EvidenceGroup(k.first, k.second, items.first().source, items) }
+    val order = listOf(Source.CALENDAR, Source.LOCATION, Source.PHOTO, Source.AUDIO, Source.SCREENSHOT, Source.MESSAGE, Source.APP_USAGE)
+    val sorted = groups.sortedWith(compareBy<EvidenceGroup> { order.indexOf(it.source) }.thenByDescending { it.items.size }.thenBy { it.label })
+    if (sorted.size <= max) return sorted
+    val rest = sorted.drop(max - 1)
+    return sorted.take(max - 1) + EvidenceGroup("other", "Other apps", Source.APP_USAGE, rest.flatMap { it.items }.sortedBy { it.startTime })
+}
+
+private fun EvidenceGroup.graphLabel(): String = if (items.size > 1) "$label ×${items.size}" else label
+
+/** Nodes and typed links for the mini experience graph, one node per evidence group. */
 private fun graphOf(d: EventDetail): Pair<List<GraphNode>, List<GraphLink>> {
-    val evidenceIds = d.evidence.map { it.id }.toSet()
+    val groups = evidenceGroups(d)
+    val groupOf = groups.flatMap { g -> g.items.map { it.id to g.id } }.toMap()
     val nodes = buildList {
         add(GraphNode(d.event.id, d.event.title, NodeKind.EVENT))
-        d.evidence.forEach { add(GraphNode(it.id, "${Fmt.time(it.startTime)} ${it.title}", NodeKind.EVIDENCE)) }
+        groups.forEach { add(GraphNode(it.id, it.graphLabel(), NodeKind.EVIDENCE)) }
         d.inferences.forEach { (i, _) -> add(GraphNode(i.id, inferenceTitle(i.kind).removePrefix("Likely "), NodeKind.INFERENCE)) }
         d.conflicts.forEach { add(GraphNode(it.contradiction.id, "Conflict", NodeKind.CONFLICT)) }
     }
     val links = buildList {
-        d.evidence.forEach { add(GraphLink(it.id, d.event.id, NodeKind.EVIDENCE)) }
+        groups.forEach { add(GraphLink(it.id, d.event.id, NodeKind.EVIDENCE)) }
         d.inferences.forEach { (i, _) ->
-            val sources = d.inferenceSources[i.id].orEmpty().filter { it in evidenceIds }
+            val sources = d.inferenceSources[i.id].orEmpty().mapNotNull(groupOf::get).distinct()
             if (sources.isEmpty()) add(GraphLink(i.id, d.event.id, NodeKind.INFERENCE))
             sources.forEach { add(GraphLink(i.id, it, NodeKind.INFERENCE)) }
         }
-        d.conflicts.forEach { k -> k.sides.filter { it.id in evidenceIds }.forEach { add(GraphLink(k.contradiction.id, it.id, NodeKind.CONFLICT)) } }
+        d.conflicts.forEach { k -> k.sides.mapNotNull { groupOf[it.id] }.distinct().forEach { add(GraphLink(k.contradiction.id, it, NodeKind.CONFLICT)) } }
     }
     return nodes to links
 }
+
+/** The first item behind a graph node, for opening its "Why?" (groups open their first item). */
+private fun itemOf(d: EventDetail, nodeId: String): String =
+    evidenceGroups(d).firstOrNull { it.id == nodeId }?.items?.first()?.id ?: nodeId
 
 @Composable
 private fun Header(d: EventDetail) {

@@ -239,7 +239,8 @@ private fun UnnamedPlacesSection(onStatus: (String) -> Unit) {
 /**
  * D2.9 was a NO-GO on 5 Dec (Gemma 3 1B int4 on the Realme RMX3944): the model loads in ~7.4 s,
  * then MediaPipe's prompt step fails and aborts the app. So there is no test button here: one tap
- * would close the app. Summaries come from the template narrative. LlmSmokeTest stays for a retry.
+ * would close the app. Summaries come from the template narrative. The MediaPipe library and
+ * LlmSmokeTest were removed on Day 6 (GUIDE §22): no LLM is tried any more.
  */
 @Composable
 private fun AiModelSection() {

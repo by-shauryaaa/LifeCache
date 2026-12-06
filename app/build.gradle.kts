@@ -50,7 +50,7 @@ android {
             if (hasLocalKeystore) signingConfig = signingConfigs.getByName("lifecache")
         }
         release {
-            // R8 off: it can strip Room, kotlinx.serialization and MediaPipe JNI (GUIDE §16).
+            // R8 off: it can strip Room and kotlinx.serialization (GUIDE §16).
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -100,7 +100,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.coil.compose)
     implementation(libs.androidx.exifinterface)
-    implementation(libs.mediapipe.tasks.genai)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

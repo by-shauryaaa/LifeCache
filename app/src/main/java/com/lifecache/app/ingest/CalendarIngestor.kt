@@ -9,6 +9,7 @@ import com.lifecache.app.data.db.DayKey
 import com.lifecache.app.data.db.KnownPlaceEntity
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
+import com.lifecache.app.engine.Calendars
 import java.time.ZoneId
 
 /**
@@ -30,6 +31,7 @@ class CalendarIngestor(private val context: Context) {
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.EVENT_LOCATION,
             CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
         )
         val out = mutableListOf<ObservationEntity>()
         context.contentResolver.query(uri, projection, null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
@@ -51,7 +53,8 @@ class CalendarIngestor(private val context: Context) {
                         lat = null, lng = null, accuracyM = null,
                         placeId = location?.let { matchPlace(it, places)?.id },
                         title = c.getString(3)?.takeIf { it.isNotBlank() } ?: "Calendar event",
-                        text = location,
+                        // Which calendar it's from ("Classes") rides along as a second line (GUIDE §22).
+                        text = Calendars.text(location, c.getString(6)),
                         appCategory = null,
                         sourceUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId).toString(),
                         reliability = 0.50, // GUIDE §10.3: a plan, not proof

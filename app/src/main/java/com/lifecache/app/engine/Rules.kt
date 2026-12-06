@@ -362,7 +362,31 @@ object ContradictionRules {
 
     private val CLOCK = Regex("""clock differs by (\d+) min""")
 
-    fun all(f: DayFacts): List<ContradictionDraft> = calendarPlace(f) + impossibleOverlap(f) + clockMismatch(f)
+    fun all(f: DayFacts): List<ContradictionDraft> = calendarPlace(f) + classAtHome(f) + impossibleOverlap(f) + clockMismatch(f)
+
+    /**
+     * A class from a class calendar ("Classes", "Timetable"...) with no location, while you were at
+     * home/hostel for most of it: the calendar says class, your location says you weren't there.
+     * Shown as a ghost event, so you can confirm either side.
+     */
+    fun classAtHome(f: DayFacts): List<ContradictionDraft> = f.calendarClusters().mapNotNull { c ->
+        val cal = f.anchorOf(c)
+        if (Calendars.kindOf(cal) != Calendars.Kind.CLASS || cal.placeId != null) return@mapNotNull null
+        val home = f.obs.filter { o ->
+            o.source == Source.LOCATION && Facts.span(o).overlaps(c.span) && Calendars.isHome(Facts.placeLabel(o.placeId, f.places))
+        }
+        if (home.isEmpty()) return@mapNotNull null
+        val covered = home.sumOf { Facts.span(it).overlap(c.span) }
+        if (covered * 2 < c.end - c.start) return@mapNotNull null
+        val where = Facts.placeLabel(home.first().placeId, f.places)
+        ContradictionDraft(
+            kind = GHOST_EVENT,
+            explanation = "${Calendars.calendar(cal)} calendar says ${cal.title}, ${f.clock.range(c.start, c.end)}, " +
+                "but you were at $where for ${f.clock.minutes(covered)} of it.",
+            observationIds = (listOf(cal.id) + home.map { it.id }).sorted(),
+            clusterKeys = listOf(c.key) + clustersOf(f, home.map { it.id }).filter { it != c.key },
+        )
+    }
 
     /** Venue mismatch, or a ghost event when you were elsewhere doing something unrelated. */
     fun calendarPlace(f: DayFacts): List<ContradictionDraft> = f.calendarClusters().mapNotNull { c ->
