@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lifecache.app.data.db.EdgeType
 import com.lifecache.app.data.db.EventEntity
@@ -42,9 +43,17 @@ fun TimelineScreen(
     val places by repo.places.collectAsStateWithLifecycle(emptyList())
     val labels = remember(places) { places.associate { it.id to it.label } }
 
-    LcScreen(title = Fmt.day(dayKey), onBack = onBack) { padding ->
+    val subtitle = day?.let { d ->
+        val events = d.events.count { !Clusterer.isPhoneUse(it.id) }
+        listOfNotNull(
+            "$events event${if (events == 1) "" else "s"}",
+            d.inferences.size.takeIf { it > 0 }?.let { "$it inferred" },
+            d.contradictions.size.takeIf { it > 0 }?.let { "$it conflict${if (it == 1) "" else "s"}" },
+        ).joinToString(" · ")
+    }
+    LcScreen(title = Fmt.day(dayKey), onBack = onBack, subtitle = subtitle) { padding ->
         val d = day
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(LcTheme.spacing.lg)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp)) {
             when {
                 d == null -> item { Text("Loading…", style = LcTheme.type.body, color = LcTheme.colors.textMuted) }
                 d.events.isEmpty() && d.observations.isEmpty() -> item {
@@ -59,6 +68,7 @@ fun TimelineScreen(
                     }
                 }
                 else -> {
+                    item { Legend() }
                     val rows = rows(d)
                     itemsIndexed(rows, key = { _, r -> r.id }) { i, r ->
                         val first = i == 0
@@ -92,6 +102,8 @@ fun TimelineScreen(
                                     confidence = r.i.confidence,
                                     signals = d.edges.count { it.fromId == r.i.id && it.type == EdgeType.DERIVED_FROM },
                                     timeRange = Fmt.range(r.i.start, r.i.end),
+                                    kind = r.i.kind,
+                                    onClick = { onOpenItem(r.i.id) },
                                 )
                             }
                         }
@@ -115,3 +127,17 @@ private fun rows(d: DayView): List<Row> =
         d.looseInferences.map { Row.Inference(it) }).sortedBy { it.start }
 
 private const val PHONE_ROW_MIN_MS = 2 * 60_000L
+
+/** What the rail styles mean: solid recorded, dashed inferred, quiet phone use. */
+@Composable
+private fun Legend() {
+    val c = LcTheme.colors
+    androidx.compose.foundation.layout.Row(
+        Modifier.padding(start = 4.dp, bottom = 12.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+    ) {
+        Text("━ Recorded", style = LcTheme.type.label, color = c.evidence)
+        Text("┅ Inferred", style = LcTheme.type.label, color = c.inference)
+        Text("┄ Phone use", style = LcTheme.type.label, color = c.textMuted)
+    }
+}

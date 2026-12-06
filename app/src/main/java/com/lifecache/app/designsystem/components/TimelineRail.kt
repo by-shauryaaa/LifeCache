@@ -42,20 +42,21 @@ fun TimelineRow(
             text = time,
             style = LcTheme.type.mono,
             color = LcTheme.colors.textMuted,
-            modifier = Modifier.width(LcTheme.shapes.timeColumn).padding(top = spacing.md),
+            modifier = Modifier.width(LcTheme.shapes.timeColumn).padding(top = 14.dp),
         )
-        Canvas(Modifier.width(20.dp).fillMaxHeight()) {
+        Canvas(Modifier.width(16.dp).fillMaxHeight()) {
             val x = size.width / 2
             val nodeY = 20.dp.toPx()
+            val r = 5.dp.toPx()
             val effect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null
             if (!isFirst) drawLine(lineColor, Offset(x, 0f), Offset(x, nodeY), stroke.toPx(), pathEffect = effect)
             if (!isLast) drawLine(lineColor, Offset(x, nodeY), Offset(x, size.height), stroke.toPx(), pathEffect = effect)
             if (dashed) {
-                drawCircle(railColor, radius = 5.dp.toPx(), center = Offset(x, nodeY), style = Stroke(2.dp.toPx()))
+                drawCircle(railColor, radius = r - 1.dp.toPx(), center = Offset(x, nodeY), style = Stroke(2.dp.toPx()))
             } else {
-                drawCircle(railColor, radius = 5.dp.toPx(), center = Offset(x, nodeY))
+                drawCircle(railColor, radius = r, center = Offset(x, nodeY))
             }
         }
-        Box(Modifier.padding(start = spacing.sm, bottom = spacing.md)) { content() }
+        Box(Modifier.padding(start = 10.dp, bottom = spacing.md)) { content() }
     }
 }

@@ -38,7 +38,9 @@ import com.lifecache.app.designsystem.components.MiniGraph
 import com.lifecache.app.designsystem.components.NodeKind
 import com.lifecache.app.designsystem.components.label
 import com.lifecache.app.designsystem.components.mediaOf
+import com.lifecache.app.engine.Calendars
 import com.lifecache.app.engine.ContradictionRules
+import androidx.compose.foundation.layout.size
 import com.lifecache.app.engine.InferenceRules
 import com.lifecache.app.ui.Fmt
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +58,7 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
         .collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
 
-    LcScreen(title = "Event", onBack = onBack) { padding ->
+    LcScreen(title = detail?.let { Fmt.day(it.event.dayKey) } ?: "Event", onBack = onBack) { padding ->
         val d = detail
         if (d == null) {
             PlaceholderBody(padding, listOf("Loading…"))
@@ -104,6 +106,7 @@ fun EventScreen(eventId: String, onBack: () -> Unit, onOpenItem: (String) -> Uni
                         signals = signals,
                         timeRange = Fmt.range(inf.start, inf.end),
                         ruleId = inf.ruleId,
+                        kind = inf.kind,
                         onClick = { onOpenItem(inf.id) },
                     )
                 }
@@ -240,20 +243,28 @@ private fun itemOf(d: EventDetail, nodeId: String): String =
 private fun Header(d: EventDetail) {
     val c = LcTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(LcTheme.spacing.xs)) {
-        Text(Fmt.day(d.event.dayKey), style = LcTheme.type.label, color = c.textMuted)
         Text(d.event.title, style = LcTheme.type.display, color = c.text)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LcTheme.spacing.sm)) {
             Text(Fmt.range(d.event.start, d.event.end), style = LcTheme.type.mono, color = c.textMuted)
             ConfidenceBadge(d.event.confidence)
         }
-        d.place?.let { Text(it, style = LcTheme.type.body, color = c.text) }
+        val where = d.place ?: d.evidence.firstOrNull { it.source == Source.CALENDAR }?.let { o ->
+            listOfNotNull(Calendars.calendar(o)?.let { "From your “$it” calendar" }, Calendars.location(o)).joinToString(" · ").ifEmpty { null }
+        }
+        where?.let {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.material3.Icon(
+                    if (d.place != null) com.lifecache.app.designsystem.components.LcIcons.LocationOn else com.lifecache.app.designsystem.components.LcIcons.CalendarMonth,
+                    null, tint = c.textMuted, modifier = Modifier.size(17.dp),
+                )
+                Text(it, style = LcTheme.type.bodyMuted.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.textMuted)
+            }
+        }
     }
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(text, style = LcTheme.type.label, color = LcTheme.colors.textMuted, modifier = Modifier.padding(top = LcTheme.spacing.sm))
-}
+private fun SectionLabel(text: String) = com.lifecache.app.designsystem.components.SectionLabel(text)
 
 /** The two choices of a conflict: the calendar entry vs. the strongest other evidence. */
 private fun sidesFor(conflict: ConflictView, places: Map<String, String>, onPick: (String) -> Unit): List<ConflictSide> {

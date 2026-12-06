@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CenterAlignedTopAppBar
+import com.lifecache.app.designsystem.components.LcIcons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,19 +35,30 @@ fun appContainer(): AppContainer = (LocalContext.current.applicationContext as L
 fun LcScreen(
     title: String,
     onBack: (() -> Unit)? = null,
+    subtitle: String? = null,
     actions: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         containerColor = LcTheme.colors.background,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(title, style = LcTheme.type.title, color = LcTheme.colors.text) },
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            title, color = LcTheme.colors.text, maxLines = 1,
+                            style = LcTheme.type.title.copy(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
+                        )
+                        if (subtitle != null) Text(subtitle, style = LcTheme.type.label.copy(fontWeight = FontWeight.SemiBold), color = LcTheme.colors.textMuted, maxLines = 1)
+                    }
+                },
                 navigationIcon = {
-                    if (onBack != null) TextButton(onClick = onBack) { Text("← Back") }
+                    if (onBack != null) IconButton(onClick = onBack) {
+                        Icon(LcIcons.ArrowBack, contentDescription = "Back", tint = LcTheme.colors.text)
+                    }
                 },
                 actions = { actions() },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = LcTheme.colors.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LcTheme.colors.background, scrolledContainerColor = LcTheme.colors.background),
             )
         },
         content = content,

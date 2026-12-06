@@ -402,3 +402,26 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
     - the first launch re-categorises saved apps and rebuilds every day
     - the DEV checks Thursday and the Demo example question
     - tag `demo-ready-day4` + `demo-ready-day6-engine`, push
+
+[16:25] [CLAUDE] : Calendar names, readable graph, and the new look (design canvas v2 implemented)
+  - **Committed earlier (3dedf15):**
+    - Calendar entries keep their calendar's name ("Calendar: Classes" line in `text`, no schema change).
+    - Birthdays and holidays are no longer events.
+    - A class slot spent mostly at a home-like place (hostel, home, PG…) is a GHOST_EVENT: "you were at Hostel for N min of it".
+    - The Event graph groups evidence (one node per kind, "WhatsApp ×18"), with labels outside the ring. The evidence list is grouped and expandable.
+    - MediaPipe/LLM library removed; the release APK is 24 MB.
+  - **Design canvas "LifeCache Screens v2"** (Claude Design, private to the DEV): Home, Day timeline, Event, Ask, Why (evidence), Why (inference), Sources, Permissions.
+    - Manrope, Material Symbols Rounded, perforated-stamp photos, no serif.
+  - **Implemented in Compose:**
+    - Tokens: neutral off-white/graphite palette with ink-blue accent, Manrope everywhere (also stock Material text).
+      - The font is bundled as one variable TTF in `res/font/manrope.ttf` (SIL OFL 1.1, from google/fonts). Still no network.
+    - Icons: the 45 Rounded Material icons the app uses (same shapes as Material Symbols Rounded), copied as path data into `LcIcons.kt` (Apache 2.0).
+      - The full icon library added 22 MB because R8 is off (GUIDE §16), so it is not a dependency.
+      - Release APK stays 24 MB, with 0 INTERNET permission lines. 70/70 tests pass.
+    - Installed in place (debug, same key) after backing up the DB (`backup/2026-12-06-1629-*`).
+    - `Stamp` composable: punched-hole edges via an offscreen layer. Every thumbnail is a stamp.
+    - Icons per event purpose and per inference kind.
+    - New EventCard / InferenceCard / ContradictionBanner / AskBar / AnswerLine / EvidenceCard styles.
+    - Home rebuilt: data pill, Ask, example pills, a "Latest day" hero card (counts, stamps, first events), earlier days as date stamps.
+    - Timeline: counts in the top bar, legend. Event header shows the calendar name when there's no place.
+    - Ask: dark answer card, "understood as" pills.

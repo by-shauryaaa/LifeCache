@@ -1,7 +1,11 @@
 package com.lifecache.app.designsystem
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -45,6 +49,26 @@ fun LifeCacheTheme(
         LocalLcSpacing provides LcSpacing(),
         LocalLcShapes provides LcShapes(),
     ) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, typography = ManropeTypography, shapes = LcMaterialShapes, content = content)
     }
 }
+
+/** Stock Material text (buttons, fields, switches) in Manrope too. */
+private val ManropeTypography = Typography().let { t ->
+    Typography(
+        displayLarge = t.displayLarge.copy(fontFamily = Manrope), displayMedium = t.displayMedium.copy(fontFamily = Manrope),
+        displaySmall = t.displaySmall.copy(fontFamily = Manrope), headlineLarge = t.headlineLarge.copy(fontFamily = Manrope),
+        headlineMedium = t.headlineMedium.copy(fontFamily = Manrope), headlineSmall = t.headlineSmall.copy(fontFamily = Manrope),
+        titleLarge = t.titleLarge.copy(fontFamily = Manrope), titleMedium = t.titleMedium.copy(fontFamily = Manrope),
+        titleSmall = t.titleSmall.copy(fontFamily = Manrope), bodyLarge = t.bodyLarge.copy(fontFamily = Manrope),
+        bodyMedium = t.bodyMedium.copy(fontFamily = Manrope), bodySmall = t.bodySmall.copy(fontFamily = Manrope),
+        labelLarge = t.labelLarge.copy(fontFamily = Manrope, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+        labelMedium = t.labelMedium.copy(fontFamily = Manrope), labelSmall = t.labelSmall.copy(fontFamily = Manrope),
+    )
+}
+
+/** Buttons and fields get the canvas's 14 dp corners instead of Material's pills. */
+private val LcMaterialShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(22.dp),
+)

@@ -1,6 +1,19 @@
 package com.lifecache.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import com.lifecache.app.designsystem.components.LcIcons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -92,26 +105,31 @@ fun AskScreen(
             }
 
             item {
-                Column(Modifier.padding(top = s.sm), verticalArrangement = Arrangement.spacedBy(s.xs)) {
-                    Text(n.headline, style = LcTheme.type.title, color = c.text)
-                    Text(n.summary, style = LcTheme.type.bodyMuted, color = c.textMuted)
-                    Text(
-                        "Built from your evidence in $tookMs ms, on this phone. No AI involved.",
-                        style = LcTheme.type.label, color = c.evidence,
-                    )
+                Surface(shape = RoundedCornerShape(LcTheme.shapes.hero), color = if (c.isDark) c.surface else c.text, modifier = Modifier.fillMaxWidth().padding(top = s.xs)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val onDark = if (c.isDark) c.text else c.background
+                        Text(n.headline, style = LcTheme.type.display.copy(fontSize = 21.sp, lineHeight = 27.sp, letterSpacing = (-0.4).sp), color = onDark)
+                        Text(n.summary, style = LcTheme.type.bodyMuted, color = onDark.copy(alpha = 0.75f))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            Icon(LcIcons.OfflineBolt, null, tint = Color(0xFF7FD8C6), modifier = Modifier.size(16.dp))
+                            Text("Built from your evidence in $tookMs ms, on this phone", style = LcTheme.type.label, color = Color(0xFF7FD8C6))
+                        }
+                    }
                 }
             }
             items(n.notes) { note ->
                 Surface(
                     shape = RoundedCornerShape(LcTheme.shapes.card),
                     color = c.conflictContainer,
-                    border = BorderStroke(1.dp, c.conflict.copy(alpha = 0.8f)),
+                    border = BorderStroke(1.dp, c.conflict.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth().clickable { n.eventId?.let(onOpenEvent) ?: onOpenWhy(note.refs.first()) },
                 ) {
-                    Column(Modifier.padding(s.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("⚠ Sources disagree", style = LcTheme.type.label, color = c.conflict)
-                        Text(note.text, style = LcTheme.type.body, color = c.text)
-                        Text("Open the event to pick which is right.", style = LcTheme.type.bodyMuted, color = c.textMuted)
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(LcIcons.Warning, null, tint = c.conflict, modifier = Modifier.size(18.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(note.text, style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.SemiBold), color = c.text)
+                            Text("Open the event to pick which is right", style = LcTheme.type.label, color = c.conflict)
+                        }
                     }
                 }
             }
@@ -142,11 +160,17 @@ fun AskScreen(
                 }
             }
             n.eventId?.let { id ->
-                item { Button(onClick = { onOpenEvent(id) }, modifier = Modifier.padding(top = s.sm)) { Text("Open full reconstruction") } }
+                item {
+                    Button(onClick = { onOpenEvent(id) }, modifier = Modifier.fillMaxWidth().padding(top = s.sm).height(52.dp)) {
+                        Text("Open full reconstruction", fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Icon(LcIcons.ArrowForward, null, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
             val others = a.events.drop(if (n.eventId != null) 1 else a.events.size).take(4)
             if (others.isNotEmpty()) {
-                item { Text("Other matches", style = LcTheme.type.label, color = c.textMuted, modifier = Modifier.padding(top = s.md)) }
+                item { com.lifecache.app.designsystem.components.SectionLabel("Other matches", Modifier.padding(top = s.sm)) }
                 items(others, key = { it.id }) { e ->
                     AnswerLine(
                         text = "${e.title} · ${Fmt.day(e.dayKey)}",
@@ -167,10 +191,13 @@ private fun Understood(a: Answer) {
     val parts = buildList {
         if (d != null) add(if (d.from == d.to) Fmt.day(d.from.toString()) else "${Fmt.day(d.from.toString())} – ${Fmt.day(d.to.toString())}")
         d?.part?.let { add(it.label) }
-        if (a.interpretation.keywords.isNotEmpty()) add("words: " + a.interpretation.keywords.joinToString(", "))
+        addAll(a.interpretation.keywords)
     }
-    Text(
-        "Understood as: " + parts.ifEmpty { listOf("no date or keywords") }.joinToString(" · "),
-        style = LcTheme.type.bodyMuted, color = LcTheme.colors.textMuted,
-    )
+    val c = LcTheme.colors
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Text("Understood as", style = LcTheme.type.label.copy(fontWeight = FontWeight.SemiBold), color = c.textMuted)
+        parts.ifEmpty { listOf("no date or keywords") }.forEach {
+            Text(it, style = LcTheme.type.label, color = c.text, modifier = Modifier.background(c.surfaceMuted, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+    }
 }

@@ -33,12 +33,12 @@ fun SourceChip(source: Source, modifier: Modifier = Modifier) {
     val c = LcTheme.colors
     Row(
         modifier = modifier
-            .background(c.surfaceMuted, RoundedCornerShape(LcTheme.shapes.chip))
-            .padding(horizontal = LcTheme.spacing.sm, vertical = 3.dp),
+            .background(c.surfaceMuted, RoundedCornerShape(999.dp))
+            .padding(horizontal = LcTheme.spacing.sm, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(6.dp).background(c.evidence, CircleShape))
+        androidx.compose.material3.Icon(sourceIcon(source), null, tint = c.evidence, modifier = Modifier.size(14.dp))
         Text(source.label(), style = LcTheme.type.label, color = c.textMuted)
     }
 }
