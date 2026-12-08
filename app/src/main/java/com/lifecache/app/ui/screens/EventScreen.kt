@@ -338,7 +338,11 @@ private fun evidenceGroups(d: EventDetail, max: Int = 9): List<EvidenceGroup> {
     fun keyOf(o: ObservationEntity): Pair<String, String> = when (o.source) {
         Source.CALENDAR -> "cal:${o.id}" to o.title
         Source.LOCATION -> "loc:${o.placeId}" to (o.placeId?.let { d.placeLabels[it] } ?: "Location")
-        Source.PHOTO -> if (o.text?.contains("received image", ignoreCase = true) == true) "received" to "Received images" else "photos" to "Photos"
+        Source.PHOTO -> when {
+            o.text?.contains("sent image", ignoreCase = true) == true -> "sent" to "Sent images"
+            o.text?.contains("received image", ignoreCase = true) == true -> "received" to "Received images"
+            else -> "photos" to "Photos"
+        }
         Source.SCREENSHOT -> "shots" to "Screenshots"
         Source.AUDIO -> "audio" to "Recordings"
         Source.APP_USAGE -> "app:${o.title}" to o.title

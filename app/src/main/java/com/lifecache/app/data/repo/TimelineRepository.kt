@@ -191,14 +191,15 @@ data class EventDetail(
     val inferenceSources: Map<String, List<String>>,
 )
 
-/** Pictures best first: your own photos, then images from chats, then screenshots; newest first within each. */
+/** Pictures best first: your own photos, then images sent in chats, then received images, then screenshots; newest first within each. */
 fun bestImages(observations: List<ObservationEntity>): List<ObservationEntity> = observations
     .filter { it.source == Source.PHOTO || it.source == Source.SCREENSHOT }
     .sortedWith(
         compareBy<ObservationEntity> {
             when {
-                it.source == Source.SCREENSHOT -> 2
-                it.text == MediaStoreIngestor.RECEIVED_TEXT -> 1
+                it.source == Source.SCREENSHOT -> 3
+                it.text == MediaStoreIngestor.RECEIVED_TEXT -> 2
+                it.text == MediaStoreIngestor.SENT_TEXT -> 1
                 else -> 0
             }
         }.thenByDescending { it.startTime },

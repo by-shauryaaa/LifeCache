@@ -64,8 +64,11 @@ class MediaStoreIngestor(private val context: Context) {
             while (c.moveToNext()) {
                 // One bad item must never stop the whole sync.
                 runCatching {
-                    val where = "${c.getString(pathCol).orEmpty()} ${c.getString(bucketCol).orEmpty()}"
-                    val isScreenshot = where.contains("screenshot", ignoreCase = true)
+                    val relPath = c.getString(pathCol).orEmpty()
+                    val bucket = c.getString(bucketCol).orEmpty()
+                    val name = c.getString(nameCol) ?: "Image"
+                    val kind = classifyImage(relPath, bucket, name)
+                    val isScreenshot = kind == ImageKind.SCREENSHOT
                     if (isScreenshot && !includeScreenshots) return@runCatching
                     if (!isScreenshot && !includePhotos) return@runCatching
 
@@ -74,10 +77,8 @@ class MediaStoreIngestor(private val context: Context) {
                     if (modSec <= sourceSince / 1000) return@runCatching
 
                     val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(idCol))
-                    val name = c.getString(nameCol) ?: "Image"
-                    // Images that arrived in a chat (EXIF stripped) say nothing about where YOU were.
-                    val isReceived = !isScreenshot && (where.contains("whatsapp", ignoreCase = true) || RECEIVED_NAME.matches(name))
-                    val exif = if (isScreenshot || isReceived) null else readExif(uri, canReadGps, zone)
+                    // Images shared in a chat (EXIF stripped) say nothing about where YOU were.
+                    val exif = if (kind == ImageKind.PHOTO) readExif(uri, canReadGps, zone) else null
 
                     val takenMs = c.getLong(takenCol).takeIf { it > 0 }
                     val modifiedMs = modSec * 1000 // seconds -> millis
@@ -101,20 +102,20 @@ class MediaStoreIngestor(private val context: Context) {
                         accuracyM = null,
                         placeId = place?.id,
                         title = name,
-                        text = when {
-                            isScreenshot -> "Screenshot"
-                            isReceived -> RECEIVED_TEXT
-                            exif?.latLng != null -> "Photo with location"
-                            else -> "Photo"
+                        text = when (kind) {
+                            ImageKind.SCREENSHOT -> "Screenshot"
+                            ImageKind.SENT_CHAT -> SENT_TEXT
+                            ImageKind.RECEIVED_CHAT -> RECEIVED_TEXT
+                            ImageKind.PHOTO -> if (exif?.latLng != null) "Photo with location" else "Photo"
                         } + (skew?.let { " · clock differs by $it min" } ?: ""),
                         appCategory = null,
                         sourceUri = uri.toString(),
-                        // GUIDE §10.3: 0.85 with GPS, 0.65 without. A received image only proves the
-                        // phone got a file, so it's weak evidence (deviation, see PROGRESS).
-                        reliability = when {
-                            isReceived -> RECEIVED_RELIABILITY
-                            exif?.latLng != null -> 0.85
-                            else -> 0.65
+                        // GUIDE §10.3: 0.85 with GPS, 0.65 without. Chat images lack camera GPS;
+                        // sent images show active user action (0.50), received only file arrival (0.30).
+                        reliability = when (kind) {
+                            ImageKind.SENT_CHAT -> SENT_RELIABILITY
+                            ImageKind.RECEIVED_CHAT -> RECEIVED_RELIABILITY
+                            else -> if (exif?.latLng != null) 0.85 else 0.65
                         },
                     )
                 }.onFailure { Log.w(TAG, "Skipped one image", it) }
@@ -210,12 +211,30 @@ class MediaStoreIngestor(private val context: Context) {
         }.getOrNull()
     }
 
+    enum class ImageKind { PHOTO, SCREENSHOT, SENT_CHAT, RECEIVED_CHAT }
+
     companion object {
+        /** Marks images sent in a chat (e.g. WhatsApp Images/Sent). */
+        const val SENT_TEXT = "Sent image (chat)"
+        const val SENT_RELIABILITY = 0.50
         /** Marks images received in a chat; the engine must not treat them as "I was here". */
         const val RECEIVED_TEXT = "Received image (chat)"
         const val RECEIVED_RELIABILITY = 0.30
-        private val RECEIVED_NAME = Regex("""IMG-\d{8}-WA\d+.*""", RegexOption.IGNORE_CASE)
+        private val CHAT_NAME = Regex("""IMG-\d{8}-WA\d+.*""", RegexOption.IGNORE_CASE)
+        private val SENT_PATH = Regex("""(^|[/\\])sent([/\\]|$)""", RegexOption.IGNORE_CASE)
         private const val TAG = "LifeCache"
         private val EXIF_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
+
+        /** Classifies a MediaStore image as screenshot, sent chat image, received chat image, or camera photo. */
+        internal fun classifyImage(relPath: String, bucket: String, name: String): ImageKind {
+            val where = "$relPath $bucket"
+            if (where.contains("screenshot", ignoreCase = true)) return ImageKind.SCREENSHOT
+            val isChat = where.contains("whatsapp", ignoreCase = true) ||
+                where.contains("telegram", ignoreCase = true) ||
+                CHAT_NAME.matches(name)
+            if (!isChat) return ImageKind.PHOTO
+            val isSent = bucket.equals("Sent", ignoreCase = true) || SENT_PATH.containsMatchIn(relPath)
+            return if (isSent) ImageKind.SENT_CHAT else ImageKind.RECEIVED_CHAT
+        }
     }
 }

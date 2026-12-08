@@ -205,8 +205,11 @@ object TemplateNarrator {
                 else -> "Used ${o.title}" + (minutes?.let { " for $it min" } ?: "")
             }
             Source.AUDIO -> "Recorded audio" + (minutes?.let { ", $it min" } ?: "")
-            Source.PHOTO -> if (o.text?.contains("received image", ignoreCase = true) == true) "Received an image in a chat"
-                else "Took a photo (${o.title})" + (place?.let { " at $it" } ?: "")
+            Source.PHOTO -> when {
+                o.text?.contains("sent image", ignoreCase = true) == true -> "Sent an image in a chat"
+                o.text?.contains("received image", ignoreCase = true) == true -> "Received an image in a chat"
+                else -> "Took a photo (${o.title})" + (place?.let { " at $it" } ?: "")
+            }
             Source.SCREENSHOT -> "Took a screenshot"
             Source.MESSAGE -> "Message: ${o.title}"
             Source.LOCATION -> "At ${place ?: "an unnamed place"}"

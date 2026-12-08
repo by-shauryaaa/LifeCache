@@ -198,8 +198,8 @@ class SyncOrchestrator(
     private companion object {
         const val TAG = "LifeCache"
         const val KEY_MEDIA_VERSION = "media_ingest_version"
-        /** Bump when MediaStoreIngestor's output changes. 2 = received chat images marked, 3 = clock skew noted. */
-        const val MEDIA_INGEST_VERSION = 3
+        /** Bump when MediaStoreIngestor's output changes. 2 = received chat images marked, 3 = clock skew noted, 4 = sent vs received chat images. */
+        const val MEDIA_INGEST_VERSION = 4
         const val FAILED = -1
         const val NOT_ALLOWED = -2
         const val DISABLED = -3

@@ -1,24 +1,16 @@
 package com.lifecache.app.designsystem.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -40,11 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.lifecache.app.designsystem.LcTheme
 
@@ -62,10 +57,13 @@ private fun LcTab.icon(): ImageVector = when (this) {
 fun tabBarSpace(): Dp = 104.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
 private const val ANIM_MS = 220
+private val COLLAPSED_W = 50.dp
+private val EXPANDED_W = 122.dp
 
 /**
  * Floating pill navigation bar: unselected tabs sit as circular icon buttons; the active tab
  * expands into a pill with an app-tinted icon badge and its label.
+ * Total bar width stays constant across frames so the outer pill never jitters.
  */
 @Composable
 fun LcTabBar(
@@ -113,53 +111,52 @@ private fun TabPillItem(
 ) {
     val c = LcTheme.colors
     val onBadge = if (c.isDark) c.background else Color.White
-    val animSpecDp = tween<Dp>(durationMillis = ANIM_MS, easing = FastOutSlowInEasing)
-    val animSpecColor = tween<Color>(durationMillis = ANIM_MS, easing = FastOutSlowInEasing)
+    val t by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(durationMillis = ANIM_MS, easing = FastOutSlowInEasing),
+        label = "tabProgress",
+    )
 
-    val startPad by animateDpAsState(if (selected) 4.dp else 0.dp, animSpecDp, label = "tabStartPad")
-    val endPad by animateDpAsState(if (selected) 18.dp else 0.dp, animSpecDp, label = "tabEndPad")
-    val badgeSize by animateDpAsState(if (selected) 42.dp else 50.dp, animSpecDp, label = "tabBadgeSize")
-    val badgeColor by animateColorAsState(if (selected) c.evidence else Color.Transparent, animSpecColor, label = "tabBadgeColor")
-    val iconTint by animateColorAsState(if (selected) onBadge else c.textMuted, animSpecColor, label = "tabIconTint")
-    val iconSize by animateDpAsState(if (selected) 20.dp else 22.dp, animSpecDp, label = "tabIconSize")
+    val itemWidth = lerp(COLLAPSED_W, EXPANDED_W, t)
+    val badgeStart = lerp(0.dp, 4.dp, t)
+    val badgeSize = lerp(50.dp, 42.dp, t)
+    val badgeColor = lerp(Color.Transparent, c.evidence, t)
+    val iconTint = lerp(c.textMuted, onBadge, t)
+    val labelAlpha = ((t - 0.25f) / 0.75f).coerceIn(0f, 1f)
 
-    Row(
+    Box(
         Modifier
+            .width(itemWidth)
             .height(50.dp)
-            .defaultMinSize(minWidth = 50.dp)
             .clip(CircleShape)
             .background(c.surfaceMuted)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(start = startPad, end = endPad),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
     ) {
         Box(
-            Modifier.size(badgeSize).background(badgeColor, CircleShape),
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = badgeStart)
+                .size(badgeSize)
+                .background(badgeColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = tab.icon(),
                 contentDescription = if (selected) null else tab.label,
                 tint = iconTint,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(21.dp),
             )
         }
-        AnimatedVisibility(
-            visible = selected,
-            enter = fadeIn(tween(180)) + expandHorizontally(tween(ANIM_MS, easing = FastOutSlowInEasing), expandFrom = Alignment.Start),
-            exit = fadeOut(tween(120)) + shrinkHorizontally(tween(180, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Start),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = tab.label,
-                    style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                    color = c.text,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
+        Text(
+            text = tab.label,
+            style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+            color = c.text,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 54.dp, end = 12.dp)
+                .graphicsLayer { alpha = labelAlpha },
+        )
     }
 }

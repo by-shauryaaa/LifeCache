@@ -94,7 +94,10 @@ import kotlinx.coroutines.withContext
  * 5. Privacy & system (widget lock, on-device guarantee, Android app settings, version)
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onStartOnboarding: () -> Unit = {},
+) {
     val container = appContainer()
     val context = LocalContext.current
     val demo by container.settings.demoMode.collectAsStateWithLifecycle()
@@ -339,6 +342,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                         ) {}
                         HorizontalDivider(color = c.divider)
                         ListRow(
+                            title = "Start onboarding",
+                            subtitle = "Replay welcome tour without losing tracked data",
+                            icon = LcIcons.AutoAwesome,
+                            iconTint = c.accent,
+                            iconBackground = c.accentContainer,
+                            onClick = onStartOnboarding,
+                        )
+                        HorizontalDivider(color = c.divider)
+                        ListRow(
                             title = "Android app settings",
                             subtitle = "Permissions, battery & notifications",
                             icon = LcIcons.Settings,
@@ -427,12 +439,12 @@ private fun ThemeSelector(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
     }
 }
 
-private val READ_SOURCES = listOf(Source.PHOTO, Source.SCREENSHOT, Source.CALENDAR, Source.LOCATION, Source.APP_USAGE, Source.AUDIO)
+internal val READ_SOURCES = listOf(Source.PHOTO, Source.SCREENSHOT, Source.CALENDAR, Source.LOCATION, Source.APP_USAGE, Source.AUDIO)
 
 private fun Boolean.toAccess() = if (this) Access.GRANTED else Access.DENIED
 
 /** Whether each source may be read. A photo library without photo locations counts as partial. */
-private fun accessOf(context: Context): Map<Source, Access> {
+internal fun accessOf(context: Context): Map<Source, Access> {
     val photos = Permissions.photos(context)
     return mapOf(
         Source.PHOTO to if (photos == Access.GRANTED && !Permissions.mediaLocation(context)) Access.PARTIAL else photos,

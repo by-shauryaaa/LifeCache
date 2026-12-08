@@ -66,13 +66,15 @@ fun AskScreen(
     onBack: () -> Unit,
     onOpenEvent: (String) -> Unit,
     onOpenWhy: (String) -> Unit,
+    active: Boolean = true,
+    aboveTabBar: Boolean = true,
 ) {
     val repo = appContainer().askRepository
     var asked by rememberSaveable(initialQuestion) { mutableStateOf(initialQuestion) }
     var answer by remember { mutableStateOf<Answer?>(null) }
     var tookMs by remember { mutableLongStateOf(0L) }
 
-    BackHandler(enabled = initialQuestion.isBlank() && asked.isNotBlank()) {
+    BackHandler(enabled = active && initialQuestion.isBlank() && asked.isNotBlank()) {
         asked = ""
     }
 
@@ -97,7 +99,7 @@ fun AskScreen(
             AskDock(
                 onAsk = { asked = it },
                 placeholder = if (asked.isBlank()) "Ask about your days…" else "Ask something else…",
-                aboveTabBar = true,
+                aboveTabBar = aboveTabBar,
             )
         },
     ) { padding ->

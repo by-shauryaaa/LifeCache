@@ -87,6 +87,7 @@ fun HomeScreen(
     onOpenDays: () -> Unit,
     onOpenSettings: () -> Unit,
     settingsAlert: Boolean = false,
+    active: Boolean = true,
 ) {
     val container = appContainer()
     val repo = container.timelineRepository
@@ -200,13 +201,13 @@ fun HomeScreen(
                 }
             }
         }
-        StatusBarStrip(list, sky)
+        StatusBarStrip(list, sky, active)
     }
 }
 
 /** Keeps the clock readable: clear over the sky, then solid as the page slides under it. */
 @Composable
-private fun StatusBarStrip(list: LazyListState, sky: Sky) {
+private fun StatusBarStrip(list: LazyListState, sky: Sky, active: Boolean) {
     val c = LcTheme.colors
     val bar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this) }
     val moved by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
@@ -221,9 +222,13 @@ private fun StatusBarStrip(list: LazyListState, sky: Sky) {
     // The sky has its own colours, so the system's icons follow it rather than the theme.
     val view = LocalView.current
     val darkIcons = if (pastSky) !c.isDark else !sky.dark
-    DisposableEffect(darkIcons, c.isDark) {
+    DisposableEffect(active, darkIcons, c.isDark) {
         val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
-        bars?.isAppearanceLightStatusBars = darkIcons
+        if (active) {
+            bars?.isAppearanceLightStatusBars = darkIcons
+        } else {
+            bars?.isAppearanceLightStatusBars = !c.isDark
+        }
         onDispose { bars?.isAppearanceLightStatusBars = !c.isDark }
     }
 }

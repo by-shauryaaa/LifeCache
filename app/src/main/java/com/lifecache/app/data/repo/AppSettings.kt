@@ -33,6 +33,10 @@ class AppSettings(context: Context) {
     private val _appTheme = MutableStateFlow(loadAppTheme())
     val appTheme: StateFlow<AppTheme> = _appTheme.asStateFlow()
 
+    /** Whether the user has seen or skipped the first-run onboarding flow. */
+    private val _onboardingDone = MutableStateFlow(prefs.getBoolean(KEY_ONBOARDING_DONE, false))
+    val onboardingDone: StateFlow<Boolean> = _onboardingDone.asStateFlow()
+
     private val _enabledSources = MutableStateFlow(loadEnabledSources())
     val enabledSources: StateFlow<Set<Source>> = _enabledSources.asStateFlow()
 
@@ -54,6 +58,11 @@ class AppSettings(context: Context) {
     fun setAppTheme(theme: AppTheme) {
         prefs.edit().putString(KEY_APP_THEME, theme.name).apply()
         _appTheme.value = theme
+    }
+
+    fun setOnboardingDone(done: Boolean) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+        _onboardingDone.value = done
     }
 
     fun isSourceEnabled(source: Source): Boolean = source in _enabledSources.value
@@ -81,6 +90,7 @@ class AppSettings(context: Context) {
         private const val KEY_SIMPLE_DAY = "simple_day"
         private const val KEY_HIDE_WIDGET = "hide_widget"
         private const val KEY_APP_THEME = "app_theme"
+        private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_SOURCE_PREFIX = "source_enabled_"
         val TOGGLEABLE_SOURCES: Set<Source> = setOf(
             Source.PHOTO,
