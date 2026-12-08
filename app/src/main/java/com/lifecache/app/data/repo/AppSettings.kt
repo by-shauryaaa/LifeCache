@@ -7,6 +7,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** User-selectable color theme. */
+enum class AppTheme(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark"),
+}
+
 /** Small app preferences. Demo mode decides which dataset every screen shows. */
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -17,6 +24,14 @@ class AppSettings(context: Context) {
     /** How a day is shown: the trail, or the simple list. */
     private val _simpleDay = MutableStateFlow(prefs.getBoolean(KEY_SIMPLE_DAY, false))
     val simpleDay: StateFlow<Boolean> = _simpleDay.asStateFlow()
+
+    /** Whether the home screen widget hides personal day details. */
+    private val _hideWidget = MutableStateFlow(prefs.getBoolean(KEY_HIDE_WIDGET, false))
+    val hideWidget: StateFlow<Boolean> = _hideWidget.asStateFlow()
+
+    /** App color theme preference (System / Light / Dark). */
+    private val _appTheme = MutableStateFlow(loadAppTheme())
+    val appTheme: StateFlow<AppTheme> = _appTheme.asStateFlow()
 
     private val _enabledSources = MutableStateFlow(loadEnabledSources())
     val enabledSources: StateFlow<Set<Source>> = _enabledSources.asStateFlow()
@@ -31,6 +46,16 @@ class AppSettings(context: Context) {
         _simpleDay.value = on
     }
 
+    fun setHideWidget(on: Boolean) {
+        prefs.edit().putBoolean(KEY_HIDE_WIDGET, on).apply()
+        _hideWidget.value = on
+    }
+
+    fun setAppTheme(theme: AppTheme) {
+        prefs.edit().putString(KEY_APP_THEME, theme.name).apply()
+        _appTheme.value = theme
+    }
+
     fun isSourceEnabled(source: Source): Boolean = source in _enabledSources.value
 
     fun setSourceEnabled(source: Source, enabled: Boolean) {
@@ -41,6 +66,11 @@ class AppSettings(context: Context) {
 
     fun datasetFor(demo: Boolean): Dataset = if (demo) Dataset.DEMO else Dataset.REAL
 
+    private fun loadAppTheme(): AppTheme =
+        prefs.getString(KEY_APP_THEME, null)
+            ?.let { raw -> AppTheme.entries.firstOrNull { it.name == raw } }
+            ?: AppTheme.SYSTEM
+
     private fun loadEnabledSources(): Set<Source> =
         TOGGLEABLE_SOURCES.filter { prefs.getBoolean(sourceKey(it), true) }.toSet()
 
@@ -49,6 +79,8 @@ class AppSettings(context: Context) {
     companion object {
         private const val KEY_DEMO = "demo_mode"
         private const val KEY_SIMPLE_DAY = "simple_day"
+        private const val KEY_HIDE_WIDGET = "hide_widget"
+        private const val KEY_APP_THEME = "app_theme"
         private const val KEY_SOURCE_PREFIX = "source_enabled_"
         val TOGGLEABLE_SOURCES: Set<Source> = setOf(
             Source.PHOTO,

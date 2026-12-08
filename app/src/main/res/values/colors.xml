@@ -7,4 +7,19 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- LifeCache Widget (Light) -->
+    <color name="widget_surface">#FFFFFFFF</color>
+    <color name="widget_text">#FF16181D</color>
+    <color name="widget_text_muted">#FF5E636E</color>
+    <color name="widget_dot">#FF0A7564</color>
+    <color name="widget_line">#FFBFD9D3</color>
+    <color name="widget_ask_bg">#FFF0F0EC</color>
+    <color name="widget_ask_icon">#FF2B4FD8</color>
+    <color name="widget_skeleton">#FFE4E4DF</color>
+    <color name="widget_cta_bg">#FF2B4FD8</color>
+    <color name="widget_cta_text">#FFFFFFFF</color>
+    <color name="widget_mint">#FFA9F0D1</color>
+    <color name="widget_mint_ink">#FF06382F</color>
+    <color name="widget_sky_sub">#FFB9DDD4</color>
 </resources>

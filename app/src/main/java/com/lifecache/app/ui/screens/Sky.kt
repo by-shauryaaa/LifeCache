@@ -111,13 +111,15 @@ internal fun SkyHeader(
     detail: String,
     pictures: List<ObservationEntity>,
     stampDate: LocalDate?,
+    settingsAlert: Boolean = false,
+    onOpenSettings: () -> Unit = {},
     onOpen: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val s = (maxWidth / W.dp).coerceAtMost(1.15f)
         Box(Modifier.fillMaxWidth().height(H.dp * s).clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp))) {
             Canvas(Modifier.fillMaxSize()) { scenery(sky) }
-            Column(Modifier.statusBarsPadding().padding(start = 22.dp, end = 22.dp, top = 8.dp)) {
+            Column(Modifier.statusBarsPadding().padding(start = 22.dp, end = 74.dp, top = 8.dp)) {
                 Text(
                     hello,
                     style = LcTheme.type.display.copy(fontSize = 37.sp, lineHeight = 43.sp, letterSpacing = (-1.3).sp),
@@ -126,6 +128,34 @@ internal fun SkyHeader(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(LONG_DATE.format(LocalDate.now()), style = LcTheme.type.body.copy(fontWeight = FontWeight.SemiBold), color = sky.subInk)
                     if (demo) StatusPill("Demo", color = Color(0xFF7A4600), background = Color(0xFFFBF0DC), icon = LcIcons.Science)
+                }
+            }
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 10.dp, end = 16.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (sky.dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.58f))
+                    .clickable(onClickLabel = "Settings", onClick = onOpenSettings),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box {
+                    androidx.compose.material3.Icon(
+                        LcIcons.Settings,
+                        contentDescription = "Settings",
+                        tint = sky.ink,
+                        modifier = Modifier.size(21.dp),
+                    )
+                    if (settingsAlert) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .size(8.dp)
+                                .background(LcTheme.colors.inferenceBorder, CircleShape),
+                        )
+                    }
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(146.dp * s).clickable(onClickLabel = title, onClick = onOpen))

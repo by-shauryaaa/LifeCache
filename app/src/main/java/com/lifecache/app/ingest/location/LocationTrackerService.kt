@@ -15,6 +15,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -22,6 +23,7 @@ import androidx.core.content.ContextCompat
 import com.lifecache.app.LifeCacheApp
 import com.lifecache.app.MainActivity
 import com.lifecache.app.data.db.LocationSampleEntity
+import com.lifecache.app.widget.LifeCacheWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +46,7 @@ class LocationTrackerService : Service(), LocationListener {
     private var fixCount = 0
     private var lastFix: Long? = null
     private var startedAt = 0L
+    private var lastWidgetRefreshElapsed = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -107,7 +110,13 @@ class LocationTrackerService : Service(), LocationListener {
             provider = location.provider ?: "unknown",
         )
         val container = (application as LifeCacheApp).container
-        container.appScope.launch { container.database.locationSampleDao().insert(sample) }
+        val elapsed = SystemClock.elapsedRealtime()
+        val refreshWidget = lastWidgetRefreshElapsed == 0L || elapsed - lastWidgetRefreshElapsed >= WIDGET_REFRESH_INTERVAL_MS
+        if (refreshWidget) lastWidgetRefreshElapsed = elapsed
+        container.appScope.launch {
+            container.database.locationSampleDao().insert(sample)
+            if (refreshWidget) LifeCacheWidget.refresh(applicationContext)
+        }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
     }
 
@@ -130,6 +139,7 @@ class LocationTrackerService : Service(), LocationListener {
                 val to = System.currentTimeMillis() + 1
                 container.locationIngestor.rebuild(from = (if (from > 0) from else to) - REBUILD_LOOKBACK_MS, to = to)
             }.onFailure { Log.e(TAG, "Stay point rebuild failed", it) }
+            LifeCacheWidget.refresh(applicationContext)
         }
     }
 
@@ -177,6 +187,7 @@ class LocationTrackerService : Service(), LocationListener {
         private const val GPS_INTERVAL_MS = 30_000L
         private const val NETWORK_INTERVAL_MS = 60_000L
         private const val REBUILD_LOOKBACK_MS = 60 * 60_000L
+        private const val WIDGET_REFRESH_INTERVAL_MS = 10 * 60_000L
         private val TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 
         private val _running = MutableStateFlow(false)

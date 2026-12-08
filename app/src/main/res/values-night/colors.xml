@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LifeCache Widget (Dark) -->
+    <color name="widget_surface">#FF17191E</color>
+    <color name="widget_text">#FFECEDEF</color>
+    <color name="widget_text_muted">#FFA0A5B0</color>
+    <color name="widget_dot">#FF45C7B1</color>
+    <color name="widget_line">#FF2A4A45</color>
+    <color name="widget_ask_bg">#FF22252C</color>
+    <color name="widget_ask_icon">#FF8AA2FF</color>
+    <color name="widget_skeleton">#FF2A2D35</color>
+</resources>

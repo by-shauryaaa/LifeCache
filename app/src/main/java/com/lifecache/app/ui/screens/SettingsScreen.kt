@@ -6,6 +6,12 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,13 +26,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -48,15 +59,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lifecache.app.data.db.KnownPlaceEntity
 import com.lifecache.app.data.db.Source
-import com.lifecache.app.data.repo.AppSettings
+import com.lifecache.app.data.repo.AppTheme
 import com.lifecache.app.designsystem.LcTheme
+import com.lifecache.app.designsystem.components.Chevron
 import com.lifecache.app.designsystem.components.HeroBannerCard
-import com.lifecache.app.designsystem.components.IconTile
 import com.lifecache.app.designsystem.components.LcCard
 import com.lifecache.app.designsystem.components.LcIcons
 import com.lifecache.app.designsystem.components.LcSwitch
-import com.lifecache.app.designsystem.components.SecondaryButton
+import com.lifecache.app.designsystem.components.ListRow
 import com.lifecache.app.designsystem.components.SectionLabel
 import com.lifecache.app.designsystem.components.StatusPill
 import com.lifecache.app.designsystem.components.label
@@ -65,27 +77,43 @@ import com.lifecache.app.ingest.Permissions
 import com.lifecache.app.ingest.Permissions.Access
 import com.lifecache.app.ingest.location.LocationTrackerService
 import com.lifecache.app.ui.Fmt
+import com.lifecache.app.widget.LifeCacheWidget
 import java.text.NumberFormat
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Sources and permissions on one screen (`Sources.dc.html`): sync, then one row per source with its
- * switch, or the button that gets its permission. Then tracking, Demo mode and place names.
+ * Settings screen organized by mental model:
+ * 1. Data & Sync (sync banner + demo mode switch)
+ * 2. Appearance (app theme selector + timeline layout)
+ * 3. Sources & permissions (missing permissions banner + source toggles/permissions)
+ * 4. Location & places (live tracking + stay points + place naming)
+ * 5. Privacy & system (widget lock, on-device guarantee, Android app settings, version)
  */
 @Composable
-fun SourcesScreen() {
+fun SettingsScreen(onBack: () -> Unit) {
     val container = appContainer()
     val context = LocalContext.current
     val demo by container.settings.demoMode.collectAsStateWithLifecycle()
+    val appTheme by container.settings.appTheme.collectAsStateWithLifecycle()
+    val simpleDay by container.settings.simpleDay.collectAsStateWithLifecycle()
+    val hideWidget by container.settings.hideWidget.collectAsStateWithLifecycle()
     val enabledSources by container.settings.enabledSources.collectAsStateWithLifecycle()
     val counts by container.timelineRepository.sourceCounts.collectAsStateWithLifecycle(emptyList())
     val places by container.timelineRepository.places.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     val c = LcTheme.colors
+
+    LaunchedEffect(status) {
+        if (status != null) {
+            delay(3200)
+            status = null
+        }
+    }
 
     // Re-read permissions after a dialog, and when coming back from Android's settings.
     var refresh by remember { mutableIntStateOf(0) }
@@ -96,106 +124,305 @@ fun SourcesScreen() {
     val notifications = remember(refresh) { Permissions.notifications(context) }
     val missing = remember(refresh) { missingPermissions(context) }
 
-    LcScreen(title = "Sources and permissions") { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            SyncHeroCard(demo = demo)
+    val versionName = remember(context) {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"
+    }
 
-            if (missing > 0) AllowAllCard(missing, onClick = {
-                // Usage access has no dialog: once it is the only one left, go to its settings page.
-                if (missing == 1 && access[Source.APP_USAGE] != Access.GRANTED) context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                else ask(Permissions.ALL)
-            })
+    LcScreen(title = "Settings", onBack = onBack) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp),
+            ) {
+                // 1. Data & Sync
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SyncHeroCard(demo = demo)
+                    LcCard(radius = 20.dp) {
+                        PlainRow(
+                            icon = LcIcons.Science,
+                            tint = c.inference,
+                            box = c.inferenceContainer,
+                            title = "Demo mode",
+                            subtitle = "Synthetic days instead of this phone's data",
+                        ) {
+                            LcSwitch(
+                                checked = demo,
+                                onCheckedChange = {
+                                    container.settings.setDemoMode(it)
+                                    LifeCacheWidget.refresh(context)
+                                    status = if (it) "Switched to demo data." else "Switched to this phone's data."
+                                },
+                                large = true,
+                            )
+                        }
+                        if (demo) {
+                            HorizontalDivider(color = c.divider)
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { container.seedIngestor.ensureSeeded(force = true) }
+                                            LifeCacheWidget.refresh(context)
+                                            status = "Demo data reloaded."
+                                        }
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(LcIcons.Refresh, null, tint = c.accent, modifier = Modifier.size(18.dp))
+                                Text(
+                                    "Reload demo data",
+                                    style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                                    color = c.accent,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Chevron()
+                            }
+                        }
+                    }
+                }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("What LifeCache reads")
-                val bySource = counts.associate { it.source to it.count }
-                LcCard(radius = 20.dp) {
-                    READ_SOURCES.forEachIndexed { idx, src ->
-                        if (idx > 0) HorizontalDivider(color = c.divider)
-                        SourceRow(
-                            source = src,
-                            access = access.getValue(src),
-                            enabled = src in enabledSources,
-                            count = bySource[src] ?: 0,
-                            onToggle = { on ->
-                                container.settings.setSourceEnabled(src, on)
-                                status = "${src.label()} sync ${if (on) "enabled" else "paused"}."
-                            },
-                            onAllow = {
-                                when (src) {
-                                    Source.PHOTO -> ask(if (Permissions.photos(context) == Access.GRANTED) Permissions.MEDIA_LOCATION else Permissions.PHOTOS + Permissions.MEDIA_LOCATION)
-                                    Source.SCREENSHOT -> ask(Permissions.PHOTOS)
-                                    Source.CALENDAR -> ask(Permissions.CALENDAR)
-                                    Source.LOCATION -> ask(Permissions.LOCATION)
-                                    Source.AUDIO -> ask(Permissions.AUDIO)
-                                    else -> context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                // 2. Appearance
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel("Appearance")
+                    LcCard(radius = 20.dp) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    Modifier.size(40.dp).background(c.accentContainer, RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(LcIcons.Contrast, null, tint = c.accent, modifier = Modifier.size(20.dp))
                                 }
+                                Column(Modifier.weight(1f)) {
+                                    Text("App theme", style = LcTheme.type.title.copy(fontSize = 15.sp), color = c.text)
+                                    Text(
+                                        when (appTheme) {
+                                            AppTheme.SYSTEM -> "Matches your phone's theme"
+                                            AppTheme.LIGHT -> "Always use light colors"
+                                            AppTheme.DARK -> "Always use dark colors"
+                                        },
+                                        style = LcTheme.type.bodyMuted.copy(lineHeight = 17.sp),
+                                        color = c.textMuted,
+                                    )
+                                }
+                            }
+                            ThemeSelector(
+                                selected = appTheme,
+                                onSelect = { container.settings.setAppTheme(it) },
+                            )
+                        }
+                        HorizontalDivider(color = c.divider)
+                        PlainRow(
+                            icon = LcIcons.ViewAgenda,
+                            tint = c.textMuted,
+                            box = c.surfaceMuted,
+                            title = "Simple day timeline",
+                            subtitle = "Show a plain list instead of the trail",
+                        ) {
+                            LcSwitch(
+                                checked = simpleDay,
+                                onCheckedChange = { container.settings.setSimpleDay(it) },
+                                large = true,
+                            )
+                        }
+                    }
+                }
+
+                // 3. Sources & Permissions
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel("Sources & permissions")
+                    if (missing > 0) {
+                        AllowAllCard(missing, onClick = {
+                            // Usage access has no dialog: once it is the only one left, go to its settings page.
+                            if (missing == 1 && access[Source.APP_USAGE] != Access.GRANTED) {
+                                context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                            } else {
+                                ask(Permissions.ALL)
+                            }
+                        })
+                    }
+                    val bySource = counts.associate { it.source to it.count }
+                    LcCard(radius = 20.dp) {
+                        READ_SOURCES.forEachIndexed { idx, src ->
+                            if (idx > 0) HorizontalDivider(color = c.divider)
+                            SourceRow(
+                                source = src,
+                                access = access.getValue(src),
+                                enabled = src in enabledSources,
+                                count = bySource[src] ?: 0,
+                                onToggle = { on ->
+                                    container.settings.setSourceEnabled(src, on)
+                                    status = "${src.label()} sync ${if (on) "enabled" else "paused"}."
+                                },
+                                onAllow = {
+                                    when (src) {
+                                        Source.PHOTO -> ask(
+                                            if (Permissions.photos(context) == Access.GRANTED) Permissions.MEDIA_LOCATION
+                                            else Permissions.PHOTOS + Permissions.MEDIA_LOCATION,
+                                        )
+                                        Source.SCREENSHOT -> ask(Permissions.PHOTOS)
+                                        Source.CALENDAR -> ask(Permissions.CALENDAR)
+                                        Source.LOCATION -> ask(Permissions.LOCATION)
+                                        Source.AUDIO -> ask(Permissions.AUDIO)
+                                        else -> context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                                    }
+                                },
+                            )
+                        }
+                        if (!notifications) {
+                            HorizontalDivider(color = c.divider)
+                            PlainRow(
+                                icon = LcIcons.Notifications,
+                                tint = c.textMuted,
+                                box = c.surfaceMuted,
+                                title = "Notifications",
+                                subtitle = "Shows that tracking is still running",
+                            ) { AllowButton("Allow") { ask(Permissions.NOTIFICATIONS) } }
+                        }
+                    }
+                    if (missing > 0) {
+                        Text(
+                            "If a button does nothing, Android has stopped asking. Allow it in Android app settings below.",
+                            style = LcTheme.type.label.copy(lineHeight = 17.sp, fontWeight = FontWeight.Medium),
+                            color = c.textMuted,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+
+                // 4. Location & Places
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionLabel("Location & places")
+                    TrackingCard(onStatus = { status = it })
+                    PlacesSection(places = places, onStatus = { status = it })
+                }
+
+                // 5. Privacy & System
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel("Privacy & system")
+                    LcCard(radius = 20.dp) {
+                        PlainRow(
+                            icon = LcIcons.Lock,
+                            tint = c.textMuted,
+                            box = c.surfaceMuted,
+                            title = "Hide widget details",
+                            subtitle = "Covers your day on the home screen",
+                        ) {
+                            LcSwitch(
+                                checked = hideWidget,
+                                onCheckedChange = {
+                                    container.settings.setHideWidget(it)
+                                    LifeCacheWidget.refresh(context)
+                                },
+                                large = true,
+                            )
+                        }
+                        HorizontalDivider(color = c.divider)
+                        PlainRow(
+                            icon = LcIcons.WifiOff,
+                            tint = c.evidence,
+                            box = c.evidenceContainer,
+                            title = "On-device only",
+                            subtitle = "No internet permission · everything stays here",
+                        ) {}
+                        HorizontalDivider(color = c.divider)
+                        ListRow(
+                            title = "Android app settings",
+                            subtitle = "Permissions, battery & notifications",
+                            icon = LcIcons.Settings,
+                            iconTint = c.textMuted,
+                            iconBackground = c.surfaceMuted,
+                            onClick = {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null),
+                                    ),
+                                )
                             },
                         )
                     }
-                    if (!notifications) {
-                        HorizontalDivider(color = c.divider)
-                        PlainRow(
-                            icon = LcIcons.Notifications, tint = c.textMuted, box = c.surfaceMuted,
-                            title = "Notifications", subtitle = "Shows that tracking is still running",
-                        ) { AllowButton("Allow") { ask(Permissions.NOTIFICATIONS) } }
-                    }
-                }
-            }
-
-            TrackingCard(onStatus = { status = it })
-
-            LcCard(radius = 20.dp) {
-                PlainRow(
-                    icon = LcIcons.Science, tint = c.inference, box = c.inferenceContainer,
-                    title = "Demo mode", subtitle = "Synthetic days instead of this phone's data",
-                ) { LcSwitch(checked = demo, onCheckedChange = { container.settings.setDemoMode(it) }, large = true) }
-                if (demo) {
-                    HorizontalDivider(color = c.divider)
                     Text(
-                        "Reload demo data",
-                        style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                        color = c.accent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                scope.launch {
-                                    withContext(Dispatchers.IO) { container.seedIngestor.ensureSeeded(force = true) }
-                                    status = "Demo data reloaded."
-                                }
-                            }
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        "LifeCache · v$versionName",
+                        style = LcTheme.type.mono,
+                        color = c.textSubtle,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
                     )
                 }
             }
 
-            PlacesSection(places = places, onStatus = { status = it })
-
-            status?.let {
-                Text(it, style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.SemiBold), color = c.evidence, modifier = Modifier.padding(horizontal = 4.dp))
+            AnimatedVisibility(
+                visible = status != null,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 14.dp),
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = c.heroSurface,
+                    border = if (c.isDark) BorderStroke(1.dp, c.outline) else null,
+                    shadowElevation = 8.dp,
+                ) {
+                    Text(
+                        text = status.orEmpty(),
+                        style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.Bold),
+                        color = c.heroText,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+                    )
+                }
             }
+        }
+    }
+}
 
-            if (missing > 0) {
+@Composable
+private fun ThemeSelector(selected: AppTheme, onSelect: (AppTheme) -> Unit) {
+    val c = LcTheme.colors
+    val onAccent = if (c.isDark) c.background else Color.White
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(c.surfaceMuted, CircleShape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        AppTheme.entries.forEach { option ->
+            val on = option == selected
+            val icon = when (option) {
+                AppTheme.SYSTEM -> LcIcons.Contrast
+                AppTheme.LIGHT -> LcIcons.WbSunny
+                AppTheme.DARK -> LcIcons.Bedtime
+            }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(CircleShape)
+                    .background(if (on) c.accent else Color.Transparent)
+                    .selectable(selected = on, role = Role.RadioButton) { onSelect(option) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            ) {
+                Icon(icon, contentDescription = null, tint = if (on) onAccent else c.textMuted, modifier = Modifier.size(16.dp))
                 Text(
-                    "If a button does nothing, Android has stopped asking. Allow it in Android's app settings instead.",
-                    style = LcTheme.type.label.copy(lineHeight = 17.sp, fontWeight = FontWeight.Medium),
-                    color = c.textMuted,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    option.label,
+                    style = LcTheme.type.bodyMuted.copy(fontSize = 13.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Bold),
+                    color = if (on) onAccent else c.textMuted,
+                    maxLines = 1,
                 )
             }
-            SecondaryButton(
-                text = "Open Android app settings",
-                onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) },
-                modifier = Modifier.fillMaxWidth(),
-                height = 48.dp,
-            )
         }
     }
 }
@@ -224,6 +451,7 @@ internal fun missingPermissions(context: Context): Int =
 @Composable
 private fun AllowAllCard(missing: Int, onClick: () -> Unit) {
     val c = LcTheme.colors
+    val onAccent = if (c.isDark) c.background else Color.White
     Row(
         Modifier.fillMaxWidth().background(c.accentContainer, RoundedCornerShape(20.dp)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -232,12 +460,14 @@ private fun AllowAllCard(missing: Int, onClick: () -> Unit) {
         Icon(LcIcons.VerifiedUser, null, tint = c.accent, modifier = Modifier.size(20.dp))
         Text(
             "$missing permission${if (missing == 1) "" else "s"} needed",
-            style = LcTheme.type.title.copy(fontSize = 14.sp), color = c.text, modifier = Modifier.weight(1f),
+            style = LcTheme.type.title.copy(fontSize = 14.sp),
+            color = c.text,
+            modifier = Modifier.weight(1f),
         )
         Box(
-            Modifier.height(44.dp).clip(RoundedCornerShape(14.dp)).background(c.accent).clickable(onClick = onClick).padding(horizontal = 18.dp),
+            Modifier.height(42.dp).clip(RoundedCornerShape(14.dp)).background(c.accent).clickable(onClick = onClick).padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
-        ) { Text("Allow all", style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold), color = c.background) }
+        ) { Text("Allow all", style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold), color = onAccent) }
     }
 }
 
@@ -359,10 +589,6 @@ private fun SyncHeroCard(demo: Boolean) {
                 color = c.heroSurface,
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(LcIcons.WifiOff, null, tint = c.heroMuted, modifier = Modifier.size(15.dp))
-            Text("No internet permission. Nothing leaves this phone.", style = LcTheme.type.label.copy(fontWeight = FontWeight.SemiBold), color = c.heroMuted)
-        }
     }
 }
 
@@ -415,7 +641,7 @@ private fun TrackingCard(onStatus: (String) -> Unit) {
                                 when {
                                     !container.settings.isSourceEnabled(Source.LOCATION) ->
                                         onStatus("Location source is paused. Turn it on above first.")
-                                    Permissions.location(context) == Permissions.Access.DENIED ->
+                                    Permissions.location(context) == Access.DENIED ->
                                         onStatus("Allow location above first.")
                                     else -> {
                                         LocationTrackerService.start(context)
@@ -463,7 +689,7 @@ private fun TrackingCard(onStatus: (String) -> Unit) {
 
 @Composable
 private fun PlacesSection(
-    places: List<com.lifecache.app.data.db.KnownPlaceEntity>,
+    places: List<KnownPlaceEntity>,
     onStatus: (String) -> Unit,
 ) {
     val container = appContainer()
@@ -473,9 +699,8 @@ private fun PlacesSection(
     if (unnamed.isEmpty() && places.isEmpty()) return
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Name these places")
         Text(
-            "Use the name your calendar uses (room or building), so events can be matched.",
+            "Name these places using the same name your calendar uses so events can be matched.",
             style = LcTheme.type.label.copy(lineHeight = 17.sp, fontWeight = FontWeight.Medium),
             color = c.textMuted,
         )
@@ -530,7 +755,7 @@ private fun PlacesSection(
                             Text(
                                 "Save",
                                 style = LcTheme.type.bodyMuted.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                color = if (canSave) Color.White else c.textMuted,
+                                color = if (canSave) (if (c.isDark) c.background else Color.White) else c.textMuted,
                             )
                         }
                     }

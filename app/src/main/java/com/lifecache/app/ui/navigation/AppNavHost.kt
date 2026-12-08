@@ -36,16 +36,17 @@ import com.lifecache.app.ui.screens.AskScreen
 import com.lifecache.app.ui.screens.CalendarScreen
 import com.lifecache.app.ui.screens.EventScreen
 import com.lifecache.app.ui.screens.HomeScreen
-import com.lifecache.app.ui.screens.SourcesScreen
+import com.lifecache.app.ui.screens.SettingsScreen
 import com.lifecache.app.ui.screens.TimelineScreen
 import com.lifecache.app.ui.screens.WhyScreen
 import com.lifecache.app.ui.screens.missingPermissions
+import com.lifecache.app.widget.WidgetDestination
 
-/** Every screen from GUIDE §12.3 + v2 design (`calendar`) and how to reach it. */
+/** Every screen from GUIDE §12.3 + v2 design (`calendar`, `settings`) and how to reach it. */
 object Routes {
     const val HOME = "home"
     const val CALENDAR = "calendar"
-    const val SOURCES = "sources"
+    const val SETTINGS = "settings"
     const val TIMELINE = "timeline/{dayKey}"
     const val EVENT = "event/{eventId}"
     const val WHY = "why/{itemId}"
@@ -58,34 +59,66 @@ object Routes {
     fun ask(question: String) = if (question.isBlank()) "ask" else "ask?q=${Uri.encode(question)}"
 }
 
-private val TABS = mapOf(LcTab.TODAY to Routes.HOME, LcTab.DAYS to Routes.CALENDAR, LcTab.SOURCES to Routes.SOURCES)
+private val TABS = mapOf(LcTab.HOME to Routes.HOME, LcTab.DAYS to Routes.CALENDAR, LcTab.ASK to Routes.ASK)
 private const val FADE_MS = 180
 
 /** Every screen, with the tab bar floating over the three main ones. */
 @Composable
-fun AppNavHost() {
+fun AppNavHost(
+    destination: WidgetDestination? = null,
+    onDestinationHandled: () -> Unit = {},
+) {
     val nav = rememberNavController()
     val back: () -> Unit = { nav.popBackStack() }
-    // Today is always at the bottom of the stack, so Back from the other tabs goes there.
-    fun open(tab: LcTab) {
-        if (tab == LcTab.TODAY) nav.popBackStack(Routes.HOME, inclusive = false)
-        else nav.navigate(TABS.getValue(tab)) {
-            popUpTo(Routes.HOME)
-            launchSingleTop = true
+    val entry by nav.currentBackStackEntryAsState()
+    val tab = TABS.entries.firstOrNull { it.value == entry?.destination?.route }?.key
+
+    // Home is always at the bottom of the stack, so Back from the other tabs goes there.
+    fun open(target: LcTab) {
+        if (target == tab) return
+        when (target) {
+            LcTab.HOME -> nav.popBackStack(Routes.HOME, inclusive = false)
+            LcTab.DAYS -> nav.navigate(Routes.CALENDAR) {
+                popUpTo(Routes.HOME)
+                launchSingleTop = true
+            }
+            LcTab.ASK -> nav.navigate(Routes.ask("")) {
+                popUpTo(Routes.HOME)
+                launchSingleTop = true
+            }
         }
     }
 
-    Box(Modifier.fillMaxSize().background(LcTheme.colors.background)) {
-        Screens(nav, back, ::open)
+    LaunchedEffect(destination) {
+        val dest = destination ?: return@LaunchedEffect
+        when (dest) {
+            WidgetDestination.Home -> nav.popBackStack(Routes.HOME, inclusive = false)
+            WidgetDestination.Sources -> nav.navigate(Routes.SETTINGS) {
+                popUpTo(Routes.HOME) { inclusive = false }
+                launchSingleTop = true
+            }
+            WidgetDestination.Ask -> nav.navigate(Routes.ask("")) {
+                popUpTo(Routes.HOME) { inclusive = false }
+                launchSingleTop = true
+            }
+            is WidgetDestination.Day -> nav.navigate(Routes.timeline(dest.dayKey)) {
+                popUpTo(Routes.HOME) { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+        onDestinationHandled()
+    }
 
-        val entry by nav.currentBackStackEntryAsState()
-        val tab = TABS.entries.firstOrNull { it.value == entry?.destination?.route }?.key
-        var last by remember { mutableStateOf(LcTab.TODAY) }
+    val context = LocalContext.current
+    var missing by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { missing = missingPermissions(context) }
+
+    Box(Modifier.fillMaxSize().background(LcTheme.colors.background)) {
+        Screens(nav, back, ::open, settingsAlert = missing > 0)
+
+        var last by remember { mutableStateOf(LcTab.HOME) }
         LaunchedEffect(tab) { if (tab != null) last = tab }
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        val context = LocalContext.current
-        var missing by remember { mutableIntStateOf(0) }
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { missing = missingPermissions(context) }
         AnimatedVisibility(
             visible = tab != null && !typing,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -95,15 +128,13 @@ fun AppNavHost() {
             LcTabBar(
                 selected = tab ?: last,
                 onSelect = { open(it) },
-                onAsk = { nav.navigate(Routes.ask("")) },
-                alert = if (missing > 0) LcTab.SOURCES else null,
             )
         }
     }
 }
 
 @Composable
-private fun Screens(nav: NavHostController, back: () -> Unit, open: (LcTab) -> Unit) {
+private fun Screens(nav: NavHostController, back: () -> Unit, open: (LcTab) -> Unit, settingsAlert: Boolean) {
     NavHost(
         navController = nav,
         startDestination = Routes.HOME,
@@ -117,7 +148,8 @@ private fun Screens(nav: NavHostController, back: () -> Unit, open: (LcTab) -> U
                 onOpenEvent = { nav.navigate(Routes.event(it)) },
                 onOpenWhy = { nav.navigate(Routes.why(it)) },
                 onOpenDays = { open(LcTab.DAYS) },
-                onOpenSources = { open(LcTab.SOURCES) },
+                onOpenSettings = { nav.navigate(Routes.SETTINGS) },
+                settingsAlert = settingsAlert,
             )
         }
         composable(Routes.CALENDAR) { CalendarScreen(onOpenDay = { nav.navigate(Routes.timeline(it)) }) }
@@ -152,6 +184,6 @@ private fun Screens(nav: NavHostController, back: () -> Unit, open: (LcTab) -> U
                 onOpenWhy = { nav.navigate(Routes.why(it)) },
             )
         }
-        composable(Routes.SOURCES) { SourcesScreen() }
+        composable(Routes.SETTINGS) { SettingsScreen(onBack = back) }
     }
 }

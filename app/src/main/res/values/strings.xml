@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">LifeCache</string>
+    <string name="widget_description">Where you are and your latest moments on your home screen.</string>
 </resources>

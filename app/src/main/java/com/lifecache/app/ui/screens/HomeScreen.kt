@@ -85,7 +85,8 @@ fun HomeScreen(
     onOpenEvent: (String) -> Unit,
     onOpenWhy: (String) -> Unit,
     onOpenDays: () -> Unit,
-    onOpenSources: () -> Unit,
+    onOpenSettings: () -> Unit,
+    settingsAlert: Boolean = false,
 ) {
     val container = appContainer()
     val repo = container.timelineRepository
@@ -152,7 +153,9 @@ fun HomeScreen(
                     },
                     pictures = pictures,
                     stampDate = date,
-                    onOpen = { if (latest != null) onOpenDay(latest) else onOpenSources() },
+                    settingsAlert = settingsAlert,
+                    onOpenSettings = onOpenSettings,
+                    onOpen = { if (latest != null) onOpenDay(latest) else onOpenSettings() },
                 )
             }
             if (questions.isNotEmpty()) item { SuggestionChips(questions, onAsk) }

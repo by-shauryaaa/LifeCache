@@ -1,5 +1,6 @@
 package com.lifecache.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,9 +68,13 @@ fun AskScreen(
     onOpenWhy: (String) -> Unit,
 ) {
     val repo = appContainer().askRepository
-    var asked by rememberSaveable { mutableStateOf(initialQuestion) }
+    var asked by rememberSaveable(initialQuestion) { mutableStateOf(initialQuestion) }
     var answer by remember { mutableStateOf<Answer?>(null) }
     var tookMs by remember { mutableLongStateOf(0L) }
+
+    BackHandler(enabled = initialQuestion.isBlank() && asked.isNotBlank()) {
+        asked = ""
+    }
 
     LaunchedEffect(asked) {
         if (asked.isBlank()) return@LaunchedEffect
@@ -83,8 +88,18 @@ fun AskScreen(
     val questions = suggestions()
     LcScreen(
         title = if (asked.isBlank()) "" else "Ask",
-        onBack = onBack,
-        bottomBar = { AskDock(onAsk = { asked = it }, placeholder = if (asked.isBlank()) "Ask about your days…" else "Ask something else…") },
+        onBack = when {
+            initialQuestion.isNotBlank() -> onBack
+            asked.isNotBlank() -> ({ asked = "" })
+            else -> null
+        },
+        bottomBar = {
+            AskDock(
+                onAsk = { asked = it },
+                placeholder = if (asked.isBlank()) "Ask about your days…" else "Ask something else…",
+                aboveTabBar = true,
+            )
+        },
     ) { padding ->
         if (asked.isBlank()) {
             AskStart(questions, onAsk = { asked = it }, modifier = Modifier.padding(padding))

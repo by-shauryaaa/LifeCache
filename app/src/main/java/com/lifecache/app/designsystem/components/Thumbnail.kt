@@ -100,7 +100,7 @@ private class PerforatedShape(private val hole: Dp, private val step: Dp) : Shap
     }
 }
 
-private val DEMO_PICTURES = mapOf(
+internal val DEMO_PICTURES = mapOf(
     "slides" to R.drawable.demo_slides, "campus" to R.drawable.demo_campus, "coffee" to R.drawable.demo_coffee,
     "shelf" to R.drawable.demo_shelf, "food" to R.drawable.demo_food, "sunset" to R.drawable.demo_sunset,
     "window" to R.drawable.demo_window, "night" to R.drawable.demo_night, "pitch" to R.drawable.demo_pitch,
