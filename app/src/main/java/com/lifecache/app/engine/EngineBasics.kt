@@ -82,6 +82,9 @@ object EngineConfig {
     /** R6/R7: another errand app this soon after the payment makes it ambiguous: no inference. */
     const val PAID_AMBIGUOUS_MS = 10 * MIN
     const val PAID_CONFIDENCE = 0.65
+    /** R6: errand app → payment app → back to the errand app, each within this: how a UPI checkout looks. */
+    const val HANDOFF_MS = 30_000L
+    const val PAID_HANDOFF_CONFIDENCE = 0.80
     const val RIDE_PAID_CONFIDENCE = 0.65
     const val RIDE_MOVED_CONFIDENCE = 0.70
     const val RIDE_BOTH_CONFIDENCE = 0.80

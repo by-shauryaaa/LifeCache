@@ -17,14 +17,14 @@ import java.time.ZoneId
 /** D3.8: the engine on both seeded demo days (GUIDE §9.3). */
 class ReconstructorTest {
     private val zone = ZoneId.of("Asia/Kolkata")
-    private val anchor = LocalDate.of(2026, 12, 3)
+    private val today = LocalDate.of(2026, 12, 8)
     private val thu = "2026-12-03"
     private val wed = "2026-12-02"
 
     private fun resource(path: String) = javaClass.classLoader!!.getResource(path)!!.readText()
     private val places = SeedParser.parsePlaces(resource("seed/places.json"))
-    private val obs = SeedParser.parseDay(resource("seed/demo_thursday.json"), anchor, zone) +
-        SeedParser.parseDay(resource("seed/ghost_wednesday.json"), anchor, zone)
+    private val obs = SeedParser.parseDay(resource("seed/demo_thursday.json"), today, zone) +
+        SeedParser.parseDay(resource("seed/ghost_wednesday.json"), today, zone)
 
     private fun build(day: String, resolutions: List<ContradictionResolutionEntity> = emptyList()) =
         Reconstructor.buildDay(Dataset.DEMO, day, obs, places, resolutions, zone)
@@ -38,7 +38,10 @@ class ReconstructorTest {
     fun thursday_eventsInOrder() {
         val g = build(thu)
         assertEquals(
-            listOf("At Hostel", "At Campus", "College presentation", "At Campus", "At Hostel"),
+            listOf(
+                "At Hostel", "Morning alarms · Clock", "At Campus", "College presentation", "At Campus", "At Hostel",
+                "At Corner Café", "Payment · Google Pay", "At Hostel", "Phone call · Phone",
+            ),
             g.events.map { it.title },
         )
         val p = g.events.first { it.id == presentation }
@@ -64,14 +67,14 @@ class ReconstructorTest {
     }
 
     @Test
-    fun thursday_allFiveInferenceKinds() {
+    fun thursday_presentationInferences() {
         val g = build(thu)
         val kinds = g.inferences.groupBy { it.kind }
         assertEquals(1, kinds[InferenceRules.PRESENCE]?.size)
         assertEquals(1, kinds[InferenceRules.ATTENDANCE]?.size)
         assertEquals(1, kinds[InferenceRules.PRESENTING]?.size)
         assertEquals(1, kinds[InferenceRules.SHARED_DOCUMENT]?.size)
-        assertEquals(2, kinds[InferenceRules.TRAVEL]?.size) // there and back
+        assertEquals(4, kinds[InferenceRules.TRAVEL]?.size) // campus and the café, there and back
 
         val presence = kinds.getValue(InferenceRules.PRESENCE).single()
         assertTrue(presence.explanation.contains("Campus"))
@@ -127,14 +130,14 @@ class ReconstructorTest {
         assertTrue(c.explanation.contains("Hostel"))
         assertTrue(c.explanation.contains("YouTube"))
         // The hostel visit stays whole and keeps the phone use; the lab session is weak.
-        val hostel = g.events.single { it.title == "At Hostel" }
+        val hostel = g.events.single { e -> e.title == "At Hostel" && g.edges.any { it.fromId == "demo:wed:loc:hostel" && it.toId == e.id } }
         val labEvent = g.events.single { it.id == lab }
         assertTrue(g.edges.any { it.fromId == "demo:wed:app:youtube" && it.toId == hostel.id && it.type == EdgeType.SUPPORTS })
         assertTrue(labEvent.confidence <= 0.25 + 1e-9)
         assertTrue(hostel.confidence >= 0.79)
         // Watching YouTube there doesn't make the visit more certain: only the stay point counts.
         assertEquals(0.80, hostel.confidence, 1e-9)
-        assertFalse(g.inferences.any { it.kind == InferenceRules.ATTENDANCE })
+        assertFalse(g.inferences.any { i -> i.kind == InferenceRules.ATTENDANCE && g.edges.any { it.fromId == i.id && it.toId == lab } })
     }
 
     @Test
@@ -194,7 +197,7 @@ class ReconstructorTest {
 
     @Test
     fun receivedImagesAloneAreTitledAsSuch() {
-        val evening = obs.first { it.id == "demo:thu:loc:hostel-pm" }.endTime!! + 3 * 3_600_000L
+        val evening = obs.first { it.id == "demo:thu:loc:hostel-night" }.endTime!! + 1_800_000L
         val received = ObservationEntity(
             "rx", Dataset.DEMO, Source.PHOTO, evening, null, thu, 30, null, null, null, null,
             "IMG-20261203-WA0001.jpg", "Received image (chat)", null, "rx", 0.30,

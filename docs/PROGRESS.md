@@ -436,3 +436,37 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
 - **[14:12] [CC]** : Privacy cleanup, approved by the DEV. Real-day details in this log, GUIDE §22, two test files and the old design mockup are now generic or invented; the log was wrong to say nothing personal had been committed. Some commit hashes quoted above no longer match. 70/70 tests pass.
 
 - **[15:08] [CC]** : Committed AGY's v2 UI rebuild. Debug build and 70/70 tests pass, and the APK has no `INTERNET` permission.
+
+- **[15:10] [CC]** : The phone already had this exact build (same SHA-256), so no install was needed. Backed up the DB first (`backup/2026-12-08-1508-*`). Cold start 1.25 s, no crash, sync worked. On the phone, 18 real days rebuilt in 919 ms (about 51 ms/day), against the 200 ms/day target.
+  - To fix: the Home example "When did I do laundry?" has no answer in Demo mode, because the demo days have no laundry.
+
+- **[15:40] [CC]** : Home and Sources rebuilt from the DEV's feedback. 70/70 tests pass. Not yet seen on a phone: the install was waiting for approval on the device (DB backed up as `backup/2026-12-08-1530-*`).
+  - **Home:** newest day as an album card with stamps, that day's moments newest first, a strip of earlier days, Sources at the end. The Ask box is fixed at the bottom (`AskDock.kt`), on the Ask screen too. Example questions now depend on the mode, which fixes the laundry one.
+  - **Sources and permissions** are one screen: each source shows a switch, or the button that gets its permission. `OnboardingScreen.kt` removed.
+  - **Fixed:** titles drawn under the status bar; white stamps on a white page; future days shown because the calendar is read a week ahead (they are also left out of answers now).
+
+- **[16:34] [CC]** : Ticket payments and a sliding month calendar, both asked for by the DEV. 74/74 tests pass (4 new). Not yet seen on a phone.
+  - **Tickets:** bus, train, flight and movie apps are a new `TICKET` purpose, so a ticket app followed by a payment app becomes "Likely paid for a ticket". Going to a payment app and back within 30 seconds, as in a UPI checkout, now scores 0.80 instead of 0.65 for every kind of purchase except rides. Checked on real data (engine `VERSION` 6, so every stored day is rebuilt once).
+  - **Ask** without a date now also searches event names, so "When did I buy a ticket?" has an answer.
+  - **Calendar:** each month is one sheet (stamps, name and days) in a `VerticalPager`, one month per swipe, ending at the current month.
+
+- **[16:57] [CC]** : Stamps, day swiping and four Home options. All unit tests pass; installed on the phone at 16:54, not yet checked there.
+  - **Stamps:** they only used the DEV's own photos, so days with only chat images or screenshots looked blank. Each day now uses its own photo, else a chat image, else a screenshot (`bestImages`). Calendar stamps show the date.
+  - **Day timeline:** swipe sideways to the day before or after, from Home or the calendar.
+  - **Home:** three stacked stamps on the top card. Four new layouts are on the design canvas for the DEV to choose from.
+
+- **[17:20] [CC]** : Final Home, from the parts of the four options the DEV chose. 74/74 tests pass; not yet seen on a phone.
+  - **Home, top to bottom:** recent pictures peeking from the top edge with the month button, where you are now, the last few moments, one unresolved conflict with buttons that settle it, earlier days, Sources. The app name is gone.
+  - **Where you are** comes from the location tracker when its last fix is under 30 minutes old; otherwise the card shows the last recorded event.
+  - **Demo mode** pictures are now drawn scenes instead of plain gradients.
+- **[18:31] [CC]** : Home redesign and tabs, as the DEV chose on the canvas. 74/74 tests pass, APK has no INTERNET permission; not yet seen on a phone.
+  - **Tab bar:** Today, Days and Sources in a floating pill, with an Ask button beside it. It replaces the Ask box on Home, the month button and the Sources row.
+  - **Home:** a drawn sky that changes with the time of day, a greeting, where you are now, then question suggestions. Only questions the stored data can answer are suggested.
+  - **Days** is the month view. **One day** opens as a winding trail, with a switch to the simple list; the choice is remembered.
+  - **Ask** with no question yet shows the suggestions as stamps.
+- **[18:44] [CC]** : Designed three home screen widget options (Sky, Stamp sheet, Trail), each at 2×2, 4×2 and 4×4 in six states, on a new private canvas: https://claude.ai/artifact/BkhymA892M5FZhiFY4VJwh. Source: `docs/design/widget/build.mjs`. The DEV hasn't chosen one; no app code changed.
+- **[18:45] [CC]** : A week-long demo dataset. 80/80 tests pass, APK has no INTERNET permission; not yet seen on a phone.
+  - **Eight days:** the seven before today plus today so far, all invented. One file per weekday, so it always ends today and always includes "last Thursday". Today fills in as the day goes on.
+  - **What it shows:** all 11 kinds of inference and the two planned conflicts (Thursday's venue, Wednesday's lab). Six new drawn pictures, so each day has its own stamp.
+  - **Engine fix:** a meeting app used during a calendar slot now counts towards the meeting even when you were at a known place. Before, "joined online" could never appear there. Engine version 7, so every day is rebuilt once.
+- **[18:48] [CC]** : The DEV chose widget option A (Sky) and is giving the build to AGY. Brief: `docs/design/widget/BRIEF.md`, target picture: `docs/design/widget/sky.png`. It uses plain RemoteViews instead of Glance, to avoid WorkManager on Realme. Nothing built yet.

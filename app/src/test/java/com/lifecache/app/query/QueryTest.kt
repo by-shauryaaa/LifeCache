@@ -67,11 +67,10 @@ class DateParserTest {
 class EvaluationTest {
     private val zone = ZoneId.of("Asia/Kolkata")
     private val today = LocalDate.of(2026, 12, 5)
-    private val anchor = LocalDate.of(2026, 12, 3)
     private fun resource(path: String) = javaClass.classLoader!!.getResource(path)!!.readText()
     private val places = SeedParser.parsePlaces(resource("seed/places.json"))
-    private val obs = SeedParser.parseDay(resource("seed/demo_thursday.json"), anchor, zone) +
-        SeedParser.parseDay(resource("seed/ghost_wednesday.json"), anchor, zone)
+    private val obs = SeedParser.parseDay(resource("seed/demo_thursday.json"), today, zone) +
+        SeedParser.parseDay(resource("seed/ghost_wednesday.json"), today, zone)
     private val labels = places.associate { it.id to it.label }
     private val days = listOf("2026-12-03", "2026-12-02").map { key ->
         val g = Reconstructor.buildDay(Dataset.DEMO, key, obs, places, emptyList(), zone)
@@ -125,7 +124,7 @@ class EvaluationTest {
     @Test fun q5_partOfDay() {
         val a = ask("Where was I on Thursday morning?")
         val titles = a.events.map { it.title }
-        assertEquals(listOf("At Hostel", "At Campus", "College presentation", "At Campus", "At Hostel"), titles)
+        assertEquals(listOf("At Hostel", "Morning alarms · Clock", "At Campus", "College presentation", "At Campus", "At Hostel"), titles)
         assertTrue(a.narrative!!.lines.any { it.kind == LineKind.INFERENCE && it.text.startsWith("Travelled from Hostel to Campus") })
     }
 
@@ -137,7 +136,8 @@ class EvaluationTest {
         val a = ask("Show me 3 Dec")
         assertEquals(listOf("2026-12-03"), a.dayKeys)
         assertNull(a.narrative!!.eventId)
-        assertEquals(5, a.events.size)
+        assertEquals(listOf("2026-12-03"), a.events.map { it.dayKey }.distinct())
+        assertEquals(days.first().events.size, a.events.size)
     }
 
     @Test fun q8_placeAndAfternoon() {

@@ -51,6 +51,11 @@ data class LcColors(
     val heroMuted: Color,
     val heroHighlight: Color,
     val toggleOff: Color,
+    /** The perforated paper around every photo: tinted, so it stands out from white cards and the page. */
+    val stampPaper: Color,
+    /** The deep page the Home stamps are stuck on. */
+    val album: Color,
+    val albumMuted: Color,
     /** On-device AI output. */
     val ai: Color,
     val aiContainer: Color,
@@ -85,6 +90,9 @@ val LightLcColors = LcColors(
     heroMuted = Color(0xFFC9CBD1),
     heroHighlight = Color(0xFF7FD8C6),
     toggleOff = Color(0xFFD9DAD5),
+    stampPaper = Color(0xFFEBD9A9),
+    album = Color(0xFF0B4F44),
+    albumMuted = Color(0xFFB9DDD4),
     ai = Color(0xFF6346D0),
     aiContainer = Color(0xFFECE7FB),
     isDark = false,
@@ -118,6 +126,9 @@ val DarkLcColors = LcColors(
     heroMuted = Color(0xFFA0A5B0),
     heroHighlight = Color(0xFF45C7B1),
     toggleOff = Color(0xFF323640),
+    stampPaper = Color(0xFFE6D6AC),
+    album = Color(0xFF103B34),
+    albumMuted = Color(0xFFA6CFC5),
     ai = Color(0xFFA891FF),
     aiContainer = Color(0xFF2A2347),
     isDark = true,

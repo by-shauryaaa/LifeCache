@@ -17,22 +17,22 @@
    "y": 0
   },
   "Main.dc.html": {
-   "h": 1120,
-   "title": "Home",
+   "h": 1410,
+   "title": "Home (final)",
    "w": 390,
    "x": 0,
    "y": 0
   },
   "Onboarding.dc.html": {
    "h": 940,
-   "title": "Permissions",
+   "title": "Permissions (old, now part of Sources)",
    "w": 390,
    "x": 3290,
    "y": 0
   },
   "Sources.dc.html": {
-   "h": 1110,
-   "title": "Sources",
+   "h": 1300,
+   "title": "Sources and permissions",
    "w": 390,
    "x": 2820,
    "y": 0
@@ -64,6 +64,104 @@
    "w": 390,
    "h": 844,
    "title": "Month calendar"
+  },
+  "HomeLive.dc.html": {
+   "x": 0,
+   "y": -1960,
+   "w": 390,
+   "h": 1240,
+   "title": "Home A: Live timeline"
+  },
+  "HomeScrapbook.dc.html": {
+   "x": 470,
+   "y": -1960,
+   "w": 390,
+   "h": 1220,
+   "title": "Home B: Scrapbook"
+  },
+  "HomeConversation.dc.html": {
+   "x": 940,
+   "y": -1960,
+   "w": 390,
+   "h": 1100,
+   "title": "Home C: Conversation"
+  },
+  "HomePostcards.dc.html": {
+   "x": 1410,
+   "y": -1960,
+   "w": 390,
+   "h": 900,
+   "title": "Home D: Postcards"
+  },
+  "HomeSky.dc.html": {
+   "x": 0,
+   "y": -3960,
+   "w": 390,
+   "h": 1506,
+   "title": "Home E: Sky"
+  },
+  "SkyTimes.dc.html": {
+   "x": 470,
+   "y": -3960,
+   "w": 390,
+   "h": 1312,
+   "title": "Home E: the sky follows the clock"
+  },
+  "HomeEnvelope.dc.html": {
+   "x": 940,
+   "y": -3960,
+   "w": 390,
+   "h": 1330,
+   "title": "Home F: Envelope"
+  },
+  "HomeSheet.dc.html": {
+   "x": 1410,
+   "y": -3960,
+   "w": 390,
+   "h": 1150,
+   "title": "Home G: Stamp sheet"
+  },
+  "HomeTrail.dc.html": {
+   "x": 1880,
+   "y": -3960,
+   "w": 390,
+   "h": 1358,
+   "title": "Home H: Trail"
+  },
+  "AskTab.dc.html": {
+   "x": 2350,
+   "y": -3960,
+   "w": 390,
+   "h": 844,
+   "title": "Ask, before you type"
+  },
+  "Home2.dc.html": {
+   "x": 0,
+   "y": -5960,
+   "w": 390,
+   "h": 1466,
+   "title": "Home (your mix)"
+  },
+  "DayTrail.dc.html": {
+   "x": 940,
+   "y": -5960,
+   "w": 390,
+   "h": 1176,
+   "title": "One day: Trail"
+  },
+  "DaySimple.dc.html": {
+   "x": 1410,
+   "y": -5960,
+   "w": 390,
+   "h": 960,
+   "title": "One day: Simple"
+  },
+  "DaysMonth.dc.html": {
+   "x": 470,
+   "y": -5960,
+   "w": 390,
+   "h": 800,
+   "title": "Days tab: month"
   }
  },
  "createdOnFiles": {
@@ -78,10 +176,34 @@
   "t1": {
    "kind": "title1",
    "maxW": 4150,
-   "text": "LifeCache \u00b7 every screen (Manrope \u00b7 Material Symbols \u00b7 stamps)",
+   "text": "LifeCache · every screen (Manrope · Material Symbols · stamps)",
    "w": 240,
    "x": 0,
    "y": -260
+  },
+  "t2": {
+   "kind": "title1",
+   "maxW": 1800,
+   "text": "New Home: pick one",
+   "w": 240,
+   "x": 0,
+   "y": -2230
+  },
+  "t3": {
+   "kind": "title1",
+   "maxW": 2740,
+   "text": "Home, round two: greeting, suggestions and tabs",
+   "w": 240,
+   "x": 0,
+   "y": -4230
+  },
+  "t4": {
+   "kind": "title1",
+   "maxW": 1800,
+   "text": "Your mix: sky top, tab bar, trail days",
+   "w": 240,
+   "x": 0,
+   "y": -6230
   }
  },
  "order": [
@@ -93,7 +215,21 @@
   "WhyInference.dc.html",
   "Sources.dc.html",
   "Onboarding.dc.html",
-  "Calendar.dc.html"
+  "Calendar.dc.html",
+  "HomeLive.dc.html",
+  "HomeScrapbook.dc.html",
+  "HomeConversation.dc.html",
+  "HomePostcards.dc.html",
+  "HomeSky.dc.html",
+  "SkyTimes.dc.html",
+  "HomeEnvelope.dc.html",
+  "HomeSheet.dc.html",
+  "HomeTrail.dc.html",
+  "AskTab.dc.html",
+  "Home2.dc.html",
+  "DayTrail.dc.html",
+  "DaySimple.dc.html",
+  "DaysMonth.dc.html"
  ],
  "pages": [],
  "title": "LifeCache Screens v2"

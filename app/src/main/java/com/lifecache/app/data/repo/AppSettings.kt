@@ -14,12 +14,21 @@ class AppSettings(context: Context) {
     private val _demoMode = MutableStateFlow(prefs.getBoolean(KEY_DEMO, true))
     val demoMode: StateFlow<Boolean> = _demoMode.asStateFlow()
 
+    /** How a day is shown: the trail, or the simple list. */
+    private val _simpleDay = MutableStateFlow(prefs.getBoolean(KEY_SIMPLE_DAY, false))
+    val simpleDay: StateFlow<Boolean> = _simpleDay.asStateFlow()
+
     private val _enabledSources = MutableStateFlow(loadEnabledSources())
     val enabledSources: StateFlow<Set<Source>> = _enabledSources.asStateFlow()
 
     fun setDemoMode(on: Boolean) {
         prefs.edit().putBoolean(KEY_DEMO, on).apply()
         _demoMode.value = on
+    }
+
+    fun setSimpleDay(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SIMPLE_DAY, on).apply()
+        _simpleDay.value = on
     }
 
     fun isSourceEnabled(source: Source): Boolean = source in _enabledSources.value
@@ -39,6 +48,7 @@ class AppSettings(context: Context) {
 
     companion object {
         private const val KEY_DEMO = "demo_mode"
+        private const val KEY_SIMPLE_DAY = "simple_day"
         private const val KEY_SOURCE_PREFIX = "source_enabled_"
         val TOGGLEABLE_SOURCES: Set<Source> = setOf(
             Source.PHOTO,

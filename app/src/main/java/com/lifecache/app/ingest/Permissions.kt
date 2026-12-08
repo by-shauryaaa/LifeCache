@@ -26,6 +26,9 @@ object Permissions {
     val NOTIFICATIONS: Array<String> =
         if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
 
+    /** Every runtime permission at once. Usage access is separate: it lives in Android's settings. */
+    val ALL: Array<String> get() = LOCATION + NOTIFICATIONS + PHOTOS + MEDIA_LOCATION + AUDIO + CALENDAR
+
     fun granted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 

@@ -1,0 +1,28 @@
+{
+  "_note": "SYNTHETIC. Two classes, the library, and a train ticket: IRCTC, straight to Google Pay and back (paid for a ticket).",
+  "name": "A normal college day",
+  "weekday": "TUESDAY",
+  "observations": [
+    {"id": "demo:tue:loc:hostel-am", "source": "LOCATION", "start": "06:55", "end": "08:45", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:tue:app:clock", "source": "APP_USAGE", "start": "07:00", "end": "07:00:40", "title": "Clock", "appCategory": "ALARM", "uri": "package:com.google.android.deskclock", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:app:clock-2", "source": "APP_USAGE", "start": "07:12", "end": "07:12:40", "title": "Clock", "appCategory": "ALARM", "uri": "package:com.google.android.deskclock", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:app:whatsapp", "source": "APP_USAGE", "start": "07:20", "end": "07:31", "title": "WhatsApp", "appCategory": "MESSAGING", "uri": "package:com.whatsapp", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:loc:campus", "source": "LOCATION", "start": "09:10", "end": "13:05", "title": "At Campus", "place": "demo:place:campus", "lat": 28.6178, "lng": 77.2108, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:tue:cal:os", "source": "CALENDAR", "start": "09:30", "end": "10:30", "title": "Operating Systems", "text": "Room 204, Main Block\nCalendar: Classes", "place": "demo:place:room204", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:tue:photo:2011", "source": "PHOTO", "start": "09:58", "title": "IMG_2011", "place": "demo:place:room204", "lat": 28.6185, "lng": 77.2095, "accuracyM": 8, "uri": "seed:board/IMG_2011.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:tue:cal:maths", "source": "CALENDAR", "start": "11:00", "end": "12:00", "title": "Discrete Maths", "text": "Room 204, Main Block\nCalendar: Classes", "place": "demo:place:room204", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:tue:app:gpay-lunch", "source": "APP_USAGE", "start": "12:40", "end": "12:41", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:loc:library", "source": "LOCATION", "start": "13:25", "end": "17:40", "title": "At Library", "place": "demo:place:library", "lat": 28.6212, "lng": 77.2122, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:tue:app:docs", "source": "APP_USAGE", "start": "13:40", "end": "15:05", "title": "Google Docs", "appCategory": "DOCS", "uri": "package:com.google.android.apps.docs.editors.docs", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:photo:2016", "source": "PHOTO", "start": "16:05", "title": "IMG_2016", "place": "demo:place:library", "lat": 28.6212, "lng": 77.2122, "accuracyM": 8, "uri": "seed:window/IMG_2016.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:tue:app:irctc", "source": "APP_USAGE", "start": "16:40", "end": "16:46:00", "title": "IRCTC", "appCategory": "TICKET", "uri": "package:cris.org.in.prs.ima", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:app:gpay", "source": "APP_USAGE", "start": "16:46:10", "end": "16:46:50", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:app:irctc-2", "source": "APP_USAGE", "start": "16:47:02", "end": "16:48:10", "title": "IRCTC", "appCategory": "TICKET", "uri": "package:cris.org.in.prs.ima", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:shot:1", "source": "SCREENSHOT", "start": "16:49", "title": "Screenshot", "text": "Train ticket booked", "uri": "seed:ticket/Screenshot_1649.png", "reliability": 0.65, "uncertaintySec": 1},
+    {"id": "demo:tue:loc:hostel-pm", "source": "LOCATION", "start": "18:10", "end": "22:50", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:tue:app:swiggy", "source": "APP_USAGE", "start": "20:05", "end": "20:09:00", "title": "Swiggy", "appCategory": "FOOD", "uri": "package:in.swiggy.android", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:app:gpay-2", "source": "APP_USAGE", "start": "20:09:10", "end": "20:09:50", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:app:swiggy-2", "source": "APP_USAGE", "start": "20:10:02", "end": "20:11:10", "title": "Swiggy", "appCategory": "FOOD", "uri": "package:in.swiggy.android", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:tue:app:youtube", "source": "APP_USAGE", "start": "21:30", "end": "22:20", "title": "YouTube", "appCategory": "VIDEO", "uri": "package:com.google.android.youtube", "reliability": 0.7, "uncertaintySec": 1}
+  ]
+}

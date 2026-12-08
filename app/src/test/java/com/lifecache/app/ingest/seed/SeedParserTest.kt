@@ -16,18 +16,19 @@ class SeedParserTest {
         javaClass.classLoader!!.getResource(path)!!.readText()
 
     @Test
-    fun anchorThursday_isMostRecentThursdayStrictlyBeforeToday() {
+    fun demoThursday_isMostRecentThursdayStrictlyBeforeToday() {
+        fun thursday(today: LocalDate) = SeedParser.parseDay(resource("seed/demo_thursday.json"), today, zone).map { it.dayKey }.distinct().single()
         // Week of the hackathon: Thu Dec 3, 2026.
-        assertEquals(LocalDate.of(2026, 11, 26), SeedParser.anchorThursday(LocalDate.of(2026, 12, 1))) // Tue
-        assertEquals(LocalDate.of(2026, 11, 26), SeedParser.anchorThursday(LocalDate.of(2026, 12, 3))) // Thu -> week before
-        assertEquals(LocalDate.of(2026, 12, 3), SeedParser.anchorThursday(LocalDate.of(2026, 12, 4)))  // Fri
-        assertEquals(LocalDate.of(2026, 12, 3), SeedParser.anchorThursday(LocalDate.of(2026, 12, 6)))  // Sun (demo day)
+        assertEquals("2026-11-26", thursday(LocalDate.of(2026, 12, 1))) // Tue
+        assertEquals("2026-11-26", thursday(LocalDate.of(2026, 12, 3))) // Thu -> week before
+        assertEquals("2026-12-03", thursday(LocalDate.of(2026, 12, 4))) // Fri
+        assertEquals("2026-12-03", thursday(LocalDate.of(2026, 12, 6))) // Sun
     }
 
     @Test
     fun demoThursday_landsOnAnchorAndIsDemoData() {
-        val anchor = LocalDate.of(2026, 12, 3)
-        val obs = SeedParser.parseDay(resource("seed/demo_thursday.json"), anchor, zone)
+        val today = LocalDate.of(2026, 12, 8)
+        val obs = SeedParser.parseDay(resource("seed/demo_thursday.json"), today, zone)
         assertTrue(obs.isNotEmpty())
         assertTrue(obs.all { it.dataset == Dataset.DEMO })
         assertTrue(obs.all { it.dayKey == "2026-12-03" })
@@ -40,28 +41,24 @@ class SeedParserTest {
 
     @Test
     fun ghostWednesday_landsOnTheDayBefore() {
-        val obs = SeedParser.parseDay(resource("seed/ghost_wednesday.json"), LocalDate.of(2026, 12, 3), zone)
+        val obs = SeedParser.parseDay(resource("seed/ghost_wednesday.json"), LocalDate.of(2026, 12, 8), zone)
         assertTrue(obs.all { it.dayKey == "2026-12-02" })
     }
 
     @Test
     fun seedIds_areUniqueAndDeterministic() {
-        val anchor = LocalDate.of(2026, 12, 3)
-        val all = listOf("seed/demo_thursday.json", "seed/ghost_wednesday.json")
-            .flatMap { SeedParser.parseDay(resource(it), anchor, zone) }
+        val now = LocalDate.of(2026, 12, 8).atTime(23, 59).atZone(zone)
+        val all = SeedParser.parseWeek(::resource, now)
         assertEquals(all.size, all.map { it.id }.toSet().size)
         // Re-seeding for a different week keeps the same IDs (GUIDE §6 #18-19).
-        val nextWeek = listOf("seed/demo_thursday.json", "seed/ghost_wednesday.json")
-            .flatMap { SeedParser.parseDay(resource(it), anchor.plusWeeks(1), zone) }
+        val nextWeek = SeedParser.parseWeek(::resource, now.plusWeeks(1))
         assertEquals(all.map { it.id }, nextWeek.map { it.id })
     }
 
     @Test
     fun observationPlaces_existInPlacesFile() {
         val placeIds = SeedParser.parsePlaces(resource("seed/places.json")).map { it.id }.toSet()
-        val anchor = LocalDate.of(2026, 12, 3)
-        val used = listOf("seed/demo_thursday.json", "seed/ghost_wednesday.json")
-            .flatMap { SeedParser.parseDay(resource(it), anchor, zone) }
+        val used = SeedParser.parseWeek(::resource, LocalDate.of(2026, 12, 8).atTime(23, 59).atZone(zone))
             .mapNotNull { it.placeId }
         assertTrue("Unknown place ids: ${used - placeIds}", placeIds.containsAll(used))
     }

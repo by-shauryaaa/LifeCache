@@ -40,17 +40,13 @@ interface ObservationDao {
     @Query("SELECT dayKey, COUNT(*) AS count FROM observation WHERE dataset = :dataset GROUP BY dayKey ORDER BY dayKey DESC")
     fun observeDaySummaries(dataset: Dataset): Flow<List<DaySummary>>
 
-    /** The photos of a date range, newest first: the month view's stamp collage. */
-    @Query("SELECT * FROM observation WHERE dataset = :dataset AND source = 'PHOTO' AND dayKey BETWEEN :from AND :to ORDER BY startTime DESC LIMIT :limit")
-    fun observePhotos(dataset: Dataset, from: String, to: String, limit: Int): Flow<List<ObservationEntity>>
+    /** The latest place in the data. */
+    @Query("SELECT * FROM observation WHERE dataset = :dataset AND source = 'LOCATION' ORDER BY startTime DESC LIMIT 1")
+    fun observeLastStay(dataset: Dataset): Flow<ObservationEntity?>
 
-    /** Each day's first photo in a date range: the stamp on that day's calendar cell. */
-    @Query(
-        "SELECT o.* FROM observation o JOIN (SELECT dayKey AS dk, MIN(startTime) AS st FROM observation " +
-            "WHERE dataset = :dataset AND source = 'PHOTO' AND dayKey BETWEEN :from AND :to GROUP BY dayKey) m " +
-            "ON o.dayKey = m.dk AND o.startTime = m.st WHERE o.dataset = :dataset AND o.source = 'PHOTO'"
-    )
-    fun observeFirstPhotos(dataset: Dataset, from: String, to: String): Flow<List<ObservationEntity>>
+    /** Every picture of a date range, oldest first. The month view picks its stamps from these. */
+    @Query("SELECT * FROM observation WHERE dataset = :dataset AND source IN ('PHOTO', 'SCREENSHOT') AND dayKey BETWEEN :from AND :to ORDER BY startTime")
+    fun observeImages(dataset: Dataset, from: String, to: String): Flow<List<ObservationEntity>>
 
     @Query("DELETE FROM observation WHERE dataset = :dataset")
     suspend fun deleteDataset(dataset: Dataset)
@@ -121,6 +117,10 @@ interface KnownPlaceDao {
 /** Everything the engine generates for one day. Rebuilt as a unit (GUIDE §10.6). */
 @Dao
 interface GraphDao {
+    /** Days with an event whose title contains [word]. */
+    @Query("SELECT DISTINCT dayKey FROM event WHERE dataset = :dataset AND title LIKE '%' || :word || '%'")
+    suspend fun dayKeysTitled(dataset: Dataset, word: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertEvents(items: List<EventEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertInferences(items: List<InferenceEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertContradictions(items: List<ContradictionEntity>)
@@ -178,6 +178,13 @@ interface GraphDao {
 
     @Query("SELECT * FROM inference WHERE id = :id")
     suspend fun inference(id: String): InferenceEntity?
+
+    /** Conflicts the user hasn't settled yet, newest first. */
+    @Query(
+        "SELECT * FROM contradiction WHERE dataset = :dataset AND dayKey <= :today AND NOT EXISTS " +
+            "(SELECT 1 FROM contradiction_resolution r WHERE r.dataset = contradiction.dataset AND r.`key` = contradiction.`key`) ORDER BY dayKey DESC"
+    )
+    fun observeUnresolved(dataset: Dataset, today: String): Flow<List<ContradictionEntity>>
 
     @Query("SELECT * FROM contradiction WHERE id = :id")
     suspend fun contradiction(id: String): ContradictionEntity?

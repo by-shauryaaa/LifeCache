@@ -1,10 +1,15 @@
 {
   "_note": "SYNTHETIC demo places. Coordinates are made up for the demo and are not anyone's real locations.",
   "places": [
-    { "id": "demo:place:hostel",  "label": "Hostel",              "lat": 28.6100, "lng": 77.2000, "radiusM": 120 },
-    { "id": "demo:place:campus",  "label": "Campus",              "lat": 28.6178, "lng": 77.2108, "radiusM": 450 },
-    { "id": "demo:place:room204", "label": "Room 204, Main Block", "lat": 28.6185, "lng": 77.2095, "radiusM": 40 },
-    { "id": "demo:place:lab3",    "label": "Lab 3, Main Block",    "lat": 28.6187, "lng": 77.2092, "radiusM": 40 },
-    { "id": "demo:place:seminar", "label": "Seminar Hall",         "lat": 28.6160, "lng": 77.2125, "radiusM": 40 }
+    {"id": "demo:place:hostel", "label": "Hostel", "lat": 28.61, "lng": 77.2, "radiusM": 120},
+    {"id": "demo:place:campus", "label": "Campus", "lat": 28.6178, "lng": 77.2108, "radiusM": 450},
+    {"id": "demo:place:room204", "label": "Room 204, Main Block", "lat": 28.6185, "lng": 77.2095, "radiusM": 40},
+    {"id": "demo:place:lab3", "label": "Lab 3, Main Block", "lat": 28.6187, "lng": 77.2092, "radiusM": 40},
+    {"id": "demo:place:seminar", "label": "Seminar Hall", "lat": 28.616, "lng": 77.2125, "radiusM": 40},
+    {"id": "demo:place:library", "label": "Library", "lat": 28.6212, "lng": 77.2122, "radiusM": 60},
+    {"id": "demo:place:ground", "label": "Sports Ground", "lat": 28.6136, "lng": 77.2168, "radiusM": 150},
+    {"id": "demo:place:cafe", "label": "Corner Café", "lat": 28.6132, "lng": 77.2062, "radiusM": 50},
+    {"id": "demo:place:mall", "label": "City Mall", "lat": 28.5902, "lng": 77.2305, "radiusM": 200},
+    {"id": "demo:place:lake", "label": "Lakeside Park", "lat": 28.639, "lng": 77.229, "radiusM": 300}
   ]
 }

@@ -396,7 +396,7 @@ private fun ColumnScope.ConflictWhy(w: WhyItem.Conflict, onOpenWhy: (String) -> 
 private fun shortRuleCode(ruleId: String): String = ruleId.substringBefore('_')
 
 private fun ruleFlowSteps(i: InferenceEntity, sources: List<ObservationEntity>): List<String> = when (i.kind) {
-    InferenceRules.PAID -> if (sources.size >= 2) listOf(sources[0].title, "${sources[1].title} within 15 min") else sources.map { it.title }
+    InferenceRules.PAID -> if (sources.size >= 2) listOfNotNull(sources[0].title, "${sources[1].title} within 15 min", sources.getOrNull(2)?.let { "back in ${it.title}" }) else sources.map { it.title }
     InferenceRules.RIDE -> sources.map { it.title }.distinct().take(2)
     InferenceRules.ALARMS -> listOf("${sources.firstOrNull()?.title ?: "Clock"} ×${sources.size}", "04:00 – 11:00")
     InferenceRules.SHARED_DOCUMENT -> if (sources.size >= 2) listOf("${sources[0].title} ≥ 2 min", "${sources[1].title} ≤ 3 min") else sources.map { it.title }

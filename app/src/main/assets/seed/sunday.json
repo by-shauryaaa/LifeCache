@@ -1,0 +1,21 @@
+{
+  "_note": "SYNTHETIC. Up late on the phone, a run by the lake, and a team call joined online.",
+  "name": "Lake and a call",
+  "weekday": "SUNDAY",
+  "observations": [
+    {"id": "demo:sun:app:netflix", "source": "APP_USAGE", "start": "00:35", "end": "01:10", "title": "Netflix", "appCategory": "VIDEO", "uri": "package:com.netflix.mediaclient", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sun:app:instagram", "source": "APP_USAGE", "start": "01:10", "end": "01:24", "title": "Instagram", "appCategory": "SOCIAL", "uri": "package:com.instagram.android", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sun:loc:hostel-am", "source": "LOCATION", "start": "09:40", "end": "15:30", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:sun:app:phone", "source": "APP_USAGE", "start": "10:40", "end": "11:02", "title": "Phone", "appCategory": "CALLS", "uri": "package:com.google.android.dialer", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sun:app:swiggy", "source": "APP_USAGE", "start": "12:40", "end": "12:44:00", "title": "Swiggy", "appCategory": "FOOD", "uri": "package:in.swiggy.android", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sun:app:gpay", "source": "APP_USAGE", "start": "12:44:10", "end": "12:44:50", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sun:app:swiggy-2", "source": "APP_USAGE", "start": "12:45:02", "end": "12:46:10", "title": "Swiggy", "appCategory": "FOOD", "uri": "package:in.swiggy.android", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sun:loc:lake", "source": "LOCATION", "start": "16:05", "end": "18:25", "title": "At Lakeside Park", "place": "demo:place:lake", "lat": 28.639, "lng": 77.229, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:sun:app:strava", "source": "APP_USAGE", "start": "16:10", "end": "17:05", "title": "Strava", "appCategory": "FITNESS", "uri": "package:com.strava", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sun:photo:2086", "source": "PHOTO", "start": "17:22", "title": "IMG_2086", "place": "demo:place:lake", "lat": 28.639, "lng": 77.229, "accuracyM": 8, "uri": "seed:sunset/IMG_2086.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:sun:photo:2088", "source": "PHOTO", "start": "17:40", "title": "IMG_2088", "place": "demo:place:lake", "lat": 28.639, "lng": 77.229, "accuracyM": 8, "uri": "seed:lake/IMG_2088.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:sun:loc:hostel-pm", "source": "LOCATION", "start": "18:55", "end": "23:15", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:sun:cal:sync", "source": "CALENDAR", "start": "20:00", "end": "20:45", "title": "Project sync", "text": "Google Meet", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:sun:app:meet", "source": "APP_USAGE", "start": "20:02", "end": "20:43", "title": "Google Meet", "appCategory": "MEETING", "uri": "package:com.google.android.apps.tachyon", "reliability": 0.7, "uncertaintySec": 1}
+  ]
+}

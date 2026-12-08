@@ -25,5 +25,7 @@ class MainActivity : ComponentActivity() {
         // GUIDE D2.6: sync REAL data whenever the app comes back. Incremental, so it's cheap.
         val container = (application as LifeCacheApp).container
         container.appScope.launch { container.syncOrchestrator.syncNow() }
+        // The demo's "today" moves on with the clock too.
+        container.appScope.launch { runCatching { container.seedIngestor.ensureSeeded() } }
     }
 }

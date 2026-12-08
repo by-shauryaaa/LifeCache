@@ -3,8 +3,8 @@ package com.lifecache.app.ingest.seed
 import kotlinx.serialization.Serializable
 
 // Shape of the synthetic seed files in assets/seed/ (GUIDE §9.3).
-// Times are written as a day offset from the "anchor Thursday" plus a clock time,
-// so the demo days always land on last Thursday / the Wednesday before it.
+// Each file is a weekday plus clock times, so the demo is always the seven days before today
+// (which include "last Thursday"), and today itself.
 
 @Serializable
 data class SeedPlaces(val places: List<SeedPlace>)
@@ -21,8 +21,8 @@ data class SeedPlace(
 @Serializable
 data class SeedDay(
     val name: String,
-    /** Days relative to the anchor Thursday: 0 = that Thursday, -1 = the Wednesday before. */
-    val dayOffset: Int,
+    /** "MONDAY".."SUNDAY", or null for today. */
+    val weekday: String? = null,
     val observations: List<SeedObservation>,
 )
 

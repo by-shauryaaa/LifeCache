@@ -1,0 +1,18 @@
+{
+  "_note": "SYNTHETIC. A ride to the mall, lunch and the movie booked on Friday.",
+  "name": "Movie day",
+  "weekday": "SATURDAY",
+  "observations": [
+    {"id": "demo:sat:loc:hostel-am", "source": "LOCATION", "start": "09:10", "end": "11:38", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:sat:app:uber", "source": "APP_USAGE", "start": "11:28", "end": "11:32:00", "title": "Uber", "appCategory": "RIDE", "uri": "package:com.ubercab", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sat:app:gpay", "source": "APP_USAGE", "start": "11:32:10", "end": "11:32:50", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sat:app:uber-2", "source": "APP_USAGE", "start": "11:33:02", "end": "11:34:10", "title": "Uber", "appCategory": "RIDE", "uri": "package:com.ubercab", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sat:loc:mall", "source": "LOCATION", "start": "12:05", "end": "17:20", "title": "At City Mall", "place": "demo:place:mall", "lat": 28.5902, "lng": 77.2305, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:sat:photo:2070", "source": "PHOTO", "start": "12:50", "title": "IMG_2070", "place": "demo:place:mall", "lat": 28.5902, "lng": 77.2305, "accuracyM": 8, "uri": "seed:food/IMG_2070.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:sat:cal:movie", "source": "CALENDAR", "start": "13:30", "end": "16:10", "title": "Movie with friends", "text": "City Mall", "place": "demo:place:mall", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:sat:photo:2074", "source": "PHOTO", "start": "13:34", "title": "IMG_2074", "place": "demo:place:mall", "lat": 28.5902, "lng": 77.2305, "accuracyM": 8, "uri": "seed:cinema/IMG_2074.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:sat:app:uber-back", "source": "APP_USAGE", "start": "17:12", "end": "17:16", "title": "Uber", "appCategory": "RIDE", "uri": "package:com.ubercab", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:sat:loc:hostel-pm", "source": "LOCATION", "start": "17:55", "end": "23:45", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:sat:app:spotify", "source": "APP_USAGE", "start": "19:00", "end": "19:40", "title": "Spotify", "appCategory": "MUSIC", "uri": "package:com.spotify.music", "reliability": 0.7, "uncertaintySec": 1}
+  ]
+}

@@ -1,5 +1,6 @@
 package com.lifecache.app.designsystem.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,20 +10,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.lifecache.app.R
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
 import com.lifecache.app.designsystem.LcTheme
@@ -37,8 +49,8 @@ fun mediaOf(o: ObservationEntity): Media? =
     if (o.source == Source.PHOTO || o.source == Source.SCREENSHOT) Media(o.sourceUri, o.title) else null
 
 /**
- * The stamp motif: a white paper with perforated edges (holes punched out, so the screen shows
- * through) and a soft shadow. Every photo in the app sits on one; nothing is a plain rectangle.
+ * The stamp motif: tinted paper with perforated edges (holes punched out, so the screen shows
+ * through) and a soft shadow that follows the perforations. Every photo in the app sits on one; nothing is a plain rectangle.
  */
 @Composable
 fun Stamp(
@@ -48,46 +60,64 @@ fun Stamp(
     step: Dp = 8.dp,
     rotation: Float = 0f,
     paperColor: Color? = null,
+    elevation: Dp = 2.dp,
     content: @Composable () -> Unit,
 ) {
-    val paper = paperColor ?: if (LcTheme.colors.isDark) Color(0xFFF1F1ED) else Color.White
+    val paper = paperColor ?: LcTheme.colors.stampPaper
+    val outline = remember(hole, step) { PerforatedShape(hole, step) }
     Box(
         modifier
-            .graphicsLayer { rotationZ = rotation; compositingStrategy = CompositingStrategy.Offscreen }
+            .graphicsLayer { rotationZ = rotation }
+            .shadow(elevation, outline, clip = false)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 val r = hole.toPx()
-                drawRect(Color.Black.copy(alpha = 0.12f), topLeft = Offset(0f, 2.dp.toPx()), size = size)
                 drawRect(paper)
                 drawContent()
-                fun along(length: Float, at: (Float) -> Unit) {
-                    val n = max(1, (length / step.toPx()).roundToInt())
-                    val gap = length / n
-                    for (i in 0 until n) at(gap / 2 + i * gap)
-                }
-                along(size.width) { x ->
-                    drawCircle(Color.Black, r, Offset(x, 0f), blendMode = BlendMode.Clear)
-                    drawCircle(Color.Black, r, Offset(x, size.height), blendMode = BlendMode.Clear)
-                }
-                along(size.height) { y ->
-                    drawCircle(Color.Black, r, Offset(0f, y), blendMode = BlendMode.Clear)
-                    drawCircle(Color.Black, r, Offset(size.width, y), blendMode = BlendMode.Clear)
-                }
+                holes(size, step.toPx()).forEach { drawCircle(Color.Black, r, it, blendMode = BlendMode.Clear) }
             }
             .padding(edge),
     ) { content() }
 }
 
-private val DEMO_PALETTES = listOf(
-    listOf(Color(0xFF9CC3B9), Color(0xFF3E7F73)),
-    listOf(Color(0xFFB8C4F0), Color(0xFF4F63B8)),
-    listOf(Color(0xFFF2C98B), Color(0xFFC27A2C)),
-    listOf(Color(0xFF8E6BD8), Color(0xFFE58A3A)),
-    listOf(Color(0xFF9AA3B2), Color(0xFF4A5160)),
+/** Where the punched holes sit: evenly along all four edges. */
+private fun holes(size: Size, step: Float): List<Offset> = buildList {
+    fun along(length: Float, at: (Float) -> Unit) {
+        val n = max(1, (length / step).roundToInt())
+        val gap = length / n
+        for (i in 0 until n) at(gap / 2 + i * gap)
+    }
+    along(size.width) { x -> add(Offset(x, 0f)); add(Offset(x, size.height)) }
+    along(size.height) { y -> add(Offset(0f, y)); add(Offset(size.width, y)) }
+}
+
+/** The stamp's outline, so its shadow has the same holes. */
+private class PerforatedShape(private val hole: Dp, private val step: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
+        val paper = Path().apply { addRect(Rect(Offset.Zero, size)) }
+        val punched = Path().apply { holes(size, step.toPx()).forEach { addOval(Rect(it, hole.toPx())) } }
+        Outline.Generic(Path.combine(PathOperation.Difference, paper, punched))
+    }
+}
+
+private val DEMO_PICTURES = mapOf(
+    "slides" to R.drawable.demo_slides, "campus" to R.drawable.demo_campus, "coffee" to R.drawable.demo_coffee,
+    "shelf" to R.drawable.demo_shelf, "food" to R.drawable.demo_food, "sunset" to R.drawable.demo_sunset,
+    "window" to R.drawable.demo_window, "night" to R.drawable.demo_night, "pitch" to R.drawable.demo_pitch,
+    "cake" to R.drawable.demo_cake, "cinema" to R.drawable.demo_cinema, "board" to R.drawable.demo_board,
+    "ticket" to R.drawable.demo_ticket, "lake" to R.drawable.demo_lake,
 )
+
+/** A drawn picture for a demo photo, which has no file behind it. Its URI names one: "seed:coffee/IMG_2110.jpg". */
+@Composable
+fun DemoPicture(uri: String, title: String, modifier: Modifier = Modifier) {
+    val picture = DEMO_PICTURES[uri.removePrefix("seed:").substringBefore('/')] ?: R.drawable.demo_campus
+    Image(painterResource(picture), contentDescription = title, contentScale = ContentScale.Crop, modifier = modifier)
+}
 
 /**
  * A photo/screenshot on a stamp. Real items load from their `content://` URI on the phone (Coil, no
- * network). Demo items have no file, so they get a warm/editorial gradient tile.
+ * network). Demo items have no file, so they get a drawn picture.
  */
 @Composable
 fun Thumbnail(
@@ -112,8 +142,7 @@ fun Thumbnail(
                     modifier = Modifier.fillMaxSize().background(c.surfaceMuted),
                 )
             } else {
-                val colors = DEMO_PALETTES[kotlin.math.abs(media.title.hashCode()) % DEMO_PALETTES.size]
-                Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors)))
+                DemoPicture(media.uri, media.title, Modifier.fillMaxSize())
             }
             if (badge != null) {
                 Text(

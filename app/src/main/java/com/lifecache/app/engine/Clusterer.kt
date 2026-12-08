@@ -147,7 +147,8 @@ object Clusterer {
             // Docs/slides stay with the slot or visit they were used in (presenting, sharing).
             if (!inSlot && p != null && p != AppCategory.SLIDES && p != AppCategory.DOCS) { purposeful += o; continue }
             val best = anchors
-                .filter { (c, _) -> c.span.overlaps(w) }
+                // A meeting joined from your room belongs to the meeting, not to the room.
+                .filter { (c, _) -> c.span.overlaps(w) && (!inSlot || c.kind == Kind.CALENDAR) }
                 .sortedWith(
                     compareByDescending<Pair<Cluster, MutableList<ObservationEntity>>> { it.first.locationBacked }
                         .thenByDescending { it.first.span.overlap(w) }
@@ -236,7 +237,8 @@ object Clusterer {
 
     /** "Laundry · Laundry Crew, slice", "Ride · Rapido, slice", "Morning alarms · Clock". */
     fun purposeTitle(purpose: AppCategory, members: List<ObservationEntity>): String {
-        val apps = members.map { it.title }.distinct()
+        // The errand's own app first, even when the payment app was opened before it.
+        val apps = (if (purpose in AppPurposes.ERRANDS) members.sortedByDescending { it.appCategory == purpose } else members).map { it.title }.distinct()
         val words = members.joinToString(" ") { (it.title + " " + it.sourceUri).lowercase() }
         val what = when (purpose) {
             AppCategory.SERVICE -> when {
@@ -247,6 +249,7 @@ object Clusterer {
             AppCategory.FOOD -> "Food order"
             AppCategory.SHOPPING -> "Shopping"
             AppCategory.RIDE -> "Ride"
+            AppCategory.TICKET -> "Tickets"
             AppCategory.PAYMENT -> "Payment"
             AppCategory.NAVIGATION -> "Directions"
             AppCategory.ALARM -> if (members.size > 1) "Morning alarms" else "Alarm"

@@ -12,7 +12,7 @@ class LifeCacheApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        // Keep the demo days on "last Thursday" (GUIDE §6 #18).
+        // Keep the demo week ending today (GUIDE §6 #18).
         container.appScope.launch {
             runCatching { container.seedIngestor.ensureSeeded() }
                 .onSuccess { seeded -> if (seeded) Log.i(TAG, "Demo data seeded") }

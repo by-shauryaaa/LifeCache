@@ -27,7 +27,7 @@ data class DayGraph(
  */
 object Reconstructor {
     /** Bump when the engine's output changes, so the app rebuilds every stored day once. */
-    const val VERSION = 5
+    const val VERSION = 7
 
     fun eventId(clusterKey: String) = "EV:$clusterKey"
 

@@ -83,6 +83,51 @@ class EverydayRulesTest {
         assertFalse(g.inferences.any { it.kind == InferenceRules.PAID })
     }
 
+    // ---- R6 tickets ----
+
+    private val redBus = "in.redbus.android"
+
+    /** A session with seconds: checkout switches are far shorter than a minute. */
+    private fun appS(pkg: String, title: String, from: String, to: String) = app(pkg, title, "00:00", "00:00").copy(
+        id = "REAL:APP_USAGE:$pkg:$from", startTime = at(from), endTime = at(to),
+    )
+
+    @Test fun ticketApps_areKnown() {
+        listOf(redBus, "com.application.zomato.district", "com.confirmtkt.lite", "com.bt.bms").forEach {
+            assertEquals(it, AppCategory.TICKET, AppPurposes.categoryOf("package:$it", "", AppCategory.OTHER))
+        }
+        // District's package starts like Zomato's, which stays a food app.
+        assertEquals(AppCategory.FOOD, AppPurposes.categoryOf("package:com.application.zomato", "Zomato", null))
+    }
+
+    @Test fun r6_checkoutThereAndBack_isALikelierTicketPayment() {
+        val g = build(
+            appS(slice, "slice", "10:00:00", "10:00:36"),
+            appS("com.whatsapp", "WhatsApp", "10:00:36", "10:03:20"),
+            appS(redBus, "redBus", "10:03:30", "10:07:30"),
+            appS(slice, "slice", "10:07:35", "10:07:55"),
+            appS(redBus, "redBus", "10:07:55", "10:08:50"),
+        )
+        // Opening the payment app first doesn't make it the headline.
+        val e = g.events.single { it.title.startsWith("Tickets") }
+        assertEquals("Tickets · redBus, slice", e.title)
+        val paid = g.inferences.single { it.kind == InferenceRules.PAID }
+        assertEquals(EngineConfig.PAID_HANDOFF_CONFIDENCE, paid.confidence, 1e-9)
+        assertTrue(paid.explanation, paid.explanation.startsWith("Likely paid for a ticket on redBus via slice: you went from redBus to slice at 10:07 and straight back"))
+        assertEquals(3, g.edges.count { it.fromId == paid.id && it.type == EdgeType.DERIVED_FROM })
+    }
+
+    @Test fun r6_paymentWithoutGoingBack_keepsTheLowerConfidence() {
+        val g = build(app(redBus, "redBus", "10:00", "10:05"), app(slice, "slice", "10:08", "10:09"))
+        assertEquals(EngineConfig.PAID_CONFIDENCE, g.inferences.single { it.kind == InferenceRules.PAID }.confidence, 1e-9)
+    }
+
+    @Test fun r6_browsingTicketsAlone_isNotAPurchase() {
+        val g = build(app(redBus, "redBus", "10:00", "10:05"))
+        assertEquals("Tickets · redBus", g.events.single().title)
+        assertTrue(g.inferences.isEmpty())
+    }
+
     // ---- R7 ride ----
 
     @Test fun r7_rideAppAndPayment_isARide() {
@@ -188,7 +233,7 @@ class EverydayRulesTest {
         val anchor = LocalDate.of(2026, 12, 3)
         val res = { p: String -> javaClass.classLoader!!.getResource(p)!!.readText() }
         val places = SeedParser.parsePlaces(res("seed/places.json"))
-        val obs = SeedParser.parseDay(res("seed/demo_thursday.json"), anchor, zone).filter { it.dayKey == dayKey }
+        val obs = SeedParser.parseDay(res("seed/demo_thursday.json"), anchor.plusDays(1), zone).filter { it.dayKey == dayKey }
         val stays = obs.filter { it.source == Source.LOCATION }.sortedBy { it.startTime }
         val gapStart = stays.first().endTime!!
         val maps = ObservationEntity(

@@ -1,0 +1,25 @@
+{
+  "_note": "SYNTHETIC. Classes, a gift ordered online, and a birthday dinner with photos.",
+  "name": "Birthday dinner",
+  "weekday": "MONDAY",
+  "observations": [
+    {"id": "demo:mon:loc:hostel-am", "source": "LOCATION", "start": "07:00", "end": "08:50", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:mon:app:clock", "source": "APP_USAGE", "start": "07:05", "end": "07:05:40", "title": "Clock", "appCategory": "ALARM", "uri": "package:com.google.android.deskclock", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:mon:app:clock-2", "source": "APP_USAGE", "start": "07:15", "end": "07:15:40", "title": "Clock", "appCategory": "ALARM", "uri": "package:com.google.android.deskclock", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:mon:loc:campus", "source": "LOCATION", "start": "09:15", "end": "16:20", "title": "At Campus", "place": "demo:place:campus", "lat": 28.6178, "lng": 77.2108, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:mon:cal:os", "source": "CALENDAR", "start": "09:30", "end": "10:30", "title": "Operating Systems", "text": "Room 204, Main Block\nCalendar: Classes", "place": "demo:place:room204", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:mon:photo:2093", "source": "PHOTO", "start": "10:12", "title": "IMG_2093", "place": "demo:place:room204", "lat": 28.6185, "lng": 77.2095, "accuracyM": 8, "uri": "seed:board/IMG_2093.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:mon:app:gpay-lunch", "source": "APP_USAGE", "start": "12:40", "end": "12:41", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:mon:cal:practical", "source": "CALENDAR", "start": "14:00", "end": "15:45", "title": "Networks practical", "text": "Lab 3, Main Block\nCalendar: Classes", "place": "demo:place:lab3", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:mon:loc:hostel", "source": "LOCATION", "start": "16:50", "end": "19:24", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:mon:app:amazon", "source": "APP_USAGE", "start": "17:20", "end": "17:27:00", "title": "Amazon", "appCategory": "SHOPPING", "uri": "package:in.amazon.mShop.android.shopping", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:mon:app:gpay", "source": "APP_USAGE", "start": "17:27:10", "end": "17:27:50", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:mon:app:amazon-2", "source": "APP_USAGE", "start": "17:28:02", "end": "17:29:10", "title": "Amazon", "appCategory": "SHOPPING", "uri": "package:in.amazon.mShop.android.shopping", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:mon:app:uber", "source": "APP_USAGE", "start": "19:12", "end": "19:17", "title": "Uber", "appCategory": "RIDE", "uri": "package:com.ubercab", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:mon:loc:cafe", "source": "LOCATION", "start": "19:42", "end": "22:04", "title": "At Corner Café", "place": "demo:place:cafe", "lat": 28.6132, "lng": 77.2062, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:mon:cal:dinner", "source": "CALENDAR", "start": "19:45", "end": "22:00", "title": "Birthday dinner", "text": "Corner Café", "place": "demo:place:cafe", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:mon:photo:2097", "source": "PHOTO", "start": "20:10", "title": "IMG_2097", "place": "demo:place:cafe", "lat": 28.6132, "lng": 77.2062, "accuracyM": 8, "uri": "seed:food/IMG_2097.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:mon:photo:2099", "source": "PHOTO", "start": "20:52", "title": "IMG_2099", "place": "demo:place:cafe", "lat": 28.6132, "lng": 77.2062, "accuracyM": 8, "uri": "seed:cake/IMG_2099.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:mon:loc:hostel-pm", "source": "LOCATION", "start": "22:25", "end": "23:40", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120}
+  ]
+}

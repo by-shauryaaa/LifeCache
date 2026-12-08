@@ -35,6 +35,7 @@ fun eventIcon(title: String, conflict: Boolean = false): ImageVector {
         t.startsWith("ride") -> LcIcons.DirectionsCar
         t.startsWith("food") -> LcIcons.Restaurant
         t.startsWith("shopping") -> LcIcons.ShoppingBag
+        t.startsWith("ticket") -> LcIcons.Ticket
         t.startsWith("payment") -> LcIcons.Payments
         t.startsWith("directions") -> LcIcons.Directions
         t.startsWith("fitness") -> LcIcons.FitnessCenter
@@ -68,6 +69,7 @@ fun appIcon(o: ObservationEntity): ImageVector {
         AppCategory.RIDE -> LcIcons.DirectionsCar
         AppCategory.FOOD -> LcIcons.Restaurant
         AppCategory.SHOPPING -> LcIcons.ShoppingBag
+        AppCategory.TICKET -> LcIcons.Ticket
         AppCategory.NAVIGATION -> LcIcons.Directions
         AppCategory.CALLS -> LcIcons.Call
         AppCategory.MEETING -> LcIcons.VideoCall

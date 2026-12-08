@@ -10,13 +10,21 @@ import com.lifecache.app.data.db.InferenceEntity
 import com.lifecache.app.data.db.KnownPlaceEntity
 import com.lifecache.app.data.db.LifeCacheDatabase
 import com.lifecache.app.data.db.ObservationEntity
+import com.lifecache.app.data.db.Source
 import com.lifecache.app.data.db.SourceCount
 import com.lifecache.app.engine.Scorer
+import com.lifecache.app.ingest.MediaStoreIngestor
+import com.lifecache.app.ingest.location.Fix
+import com.lifecache.app.ingest.location.LocationIngestor
+import com.lifecache.app.ingest.location.StayPoints
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /** What the screens read. Everything follows the active dataset (Demo mode on/off). */
@@ -27,8 +35,13 @@ class TimelineRepository(
 ) {
     val activeDataset: Flow<Dataset> = settings.demoMode.map { settings.datasetFor(it) }
 
+    /**
+     * Days up to today. The calendar is read a week ahead so edits are caught, but something
+     * that hasn't happened yet is not evidence and never shows as a day.
+     */
     val days: Flow<List<DaySummary>> =
         activeDataset.flatMapLatest { db.observationDao().observeDaySummaries(it) }
+            .map { l -> LocalDate.now().toString().let { today -> l.filter { it.dayKey <= today } } }
 
     suspend fun observation(id: String): ObservationEntity? = db.observationDao().byId(id)
 
@@ -38,13 +51,56 @@ class TimelineRepository(
     val places: Flow<List<KnownPlaceEntity>> =
         activeDataset.flatMapLatest { db.knownPlaceDao().observeAll(it) }
 
-    /** Month view: up to [limit] photos of the range, newest first. */
+    /** Pictures for a range, best first ([bestImages]): the month view's collage. */
     fun photos(from: String, to: String, limit: Int = 8): Flow<List<ObservationEntity>> =
-        activeDataset.flatMapLatest { db.observationDao().observePhotos(it, from, to, limit) }
+        images(from, to).map { bestImages(it).take(limit) }
 
-    /** Month view: each day's first photo, by day key. */
+    /** The one picture that stands for each day, by day key. A day with any picture has one. */
     fun firstPhotos(from: String, to: String): Flow<Map<String, ObservationEntity>> =
-        activeDataset.flatMapLatest { ds -> db.observationDao().observeFirstPhotos(ds, from, to).map { l -> l.associateBy { it.dayKey } } }
+        images(from, to).map { all -> all.groupBy { it.dayKey }.mapValues { (_, day) -> bestImages(day).first() } }
+
+    private fun images(from: String, to: String): Flow<List<ObservationEntity>> =
+        activeDataset.flatMapLatest { db.observationDao().observeImages(it, from, to) }
+
+    /** The conflicts the user can still settle (two sources, one event), newest first. */
+    val openConflicts: Flow<List<OpenConflict>> = activeDataset.flatMapLatest { ds ->
+        db.graphDao().observeUnresolved(ds, LocalDate.now().toString()).map { all -> all.mapNotNull { open(it) } }
+    }
+
+    private suspend fun open(c: ContradictionEntity): OpenConflict? {
+        val edges = db.graphDao().edgesOf(c.id).filter { it.fromId == c.id }
+        val event = edges.firstOrNull { it.type == EdgeType.DURING }?.let { db.graphDao().eventsByIds(listOf(it.toId)).firstOrNull() } ?: return null
+        val sides = db.observationDao().byIds(edges.filter { it.type == EdgeType.CONTRADICTS }.map { it.toId })
+        val calendar = sides.firstOrNull { it.source == Source.CALENDAR }
+        val others = sides.filter { it.source != Source.CALENDAR }
+        val other = others.firstOrNull { it.source == Source.PHOTO } ?: others.firstOrNull { it.source == Source.LOCATION } ?: others.firstOrNull()
+        val picks = if (calendar != null) listOfNotNull(calendar, other) else sides.take(2)
+        return if (picks.size == 2) OpenConflict(c, event, picks) else null
+    }
+
+    /** Where you are right now: from the tracker's raw fixes, or the demo's latest place. Null when that's too old. */
+    val currentPlace: Flow<CurrentPlace?> = settings.demoMode.flatMapLatest { demo -> if (demo) demoPlace else trackedPlace }
+
+    private val demoPlace: Flow<CurrentPlace?> get() = combine(db.observationDao().observeLastStay(Dataset.DEMO), places) { stay, known ->
+        if (stay == null || System.currentTimeMillis() - (stay.endTime ?: stay.startTime) > DEMO_FRESH_MS) return@combine null
+        CurrentPlace(known.firstOrNull { it.id == stay.placeId }?.label, stay.startTime)
+    }
+
+    private val trackedPlace: Flow<CurrentPlace?> get() = combine(db.locationSampleDao().observeLatest(), places) { latest, known ->
+        val now = System.currentTimeMillis()
+        if (latest == null || now - latest > FRESH_MS) return@combine null
+        val fixes = db.locationSampleDao().between(now - CURRENT_LOOKBACK_MS, now + 1).map { Fix(it.time, it.lat, it.lng, it.accuracyM) }
+        // A stay that ended a few fixes ago means the phone has moved on since.
+        val stay = StayPoints.detect(fixes).lastOrNull()?.takeIf { latest - it.end <= MOVED_ON_MS } ?: return@combine null
+        CurrentPlace(LocationIngestor.snap(stay.lat, stay.lng, known)?.label, stay.start)
+    }.flowOn(Dispatchers.Default)
+
+    private companion object {
+        const val FRESH_MS = 30 * 60_000L
+        const val DEMO_FRESH_MS = 60 * 60_000L
+        const val MOVED_ON_MS = 10 * 60_000L
+        const val CURRENT_LOOKBACK_MS = 24 * 3_600_000L
+    }
 
     fun observationsForDay(dayKey: String): Flow<List<ObservationEntity>> =
         activeDataset.flatMapLatest { db.observationDao().observeDay(it, dayKey) }
@@ -91,7 +147,8 @@ class TimelineRepository(
         db.graphDao().observeEdges(ds, dayKey),
         db.observationDao().observeDay(ds, dayKey),
     ) { events, inferences, contradictions, edges, observations ->
-        DayView(ds, events, inferences, contradictions, edges, observations)
+        val now = System.currentTimeMillis()
+        DayView(ds, events.filter { it.start <= now }, inferences.filter { it.start <= now }, contradictions, edges, observations.filter { it.startTime <= now })
     }
 }
 
@@ -113,6 +170,12 @@ data class DayView(
         get() = inferences.filter { i -> edges.none { it.fromId == i.id && it.type == EdgeType.DURING } }
 }
 
+/** A conflict still to settle, with the two observations that disagree. */
+data class OpenConflict(val contradiction: ContradictionEntity, val event: EventEntity, val sides: List<ObservationEntity>)
+
+/** Where you are now. [label] is null at a place you haven't named. */
+data class CurrentPlace(val label: String?, val since: Long)
+
 data class ConflictView(val contradiction: ContradictionEntity, val sides: List<ObservationEntity>, val trustedId: String?)
 
 data class EventDetail(
@@ -127,3 +190,16 @@ data class EventDetail(
     /** Inference id → the observation ids it was derived from (for the mini-graph). */
     val inferenceSources: Map<String, List<String>>,
 )
+
+/** Pictures best first: your own photos, then images from chats, then screenshots; newest first within each. */
+fun bestImages(observations: List<ObservationEntity>): List<ObservationEntity> = observations
+    .filter { it.source == Source.PHOTO || it.source == Source.SCREENSHOT }
+    .sortedWith(
+        compareBy<ObservationEntity> {
+            when {
+                it.source == Source.SCREENSHOT -> 2
+                it.text == MediaStoreIngestor.RECEIVED_TEXT -> 1
+                else -> 0
+            }
+        }.thenByDescending { it.startTime },
+    )

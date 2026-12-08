@@ -100,7 +100,7 @@ object TemplateNarrator {
         val summary = buildString {
             append("${Scorer.label(event.confidence)} confidence (${"%.2f".format(event.confidence)})")
             if (place != null) append(" · $place")
-            append(" · ${evidence.size} pieces of evidence, ${inferences.size} inferred")
+            append(" · ${evidence.size} ${if (evidence.size == 1) "piece" else "pieces"} of evidence, ${inferences.size} inferred")
             if (conflicts.isNotEmpty()) append(" · ${conflicts.size} conflict${if (conflicts.size > 1) "s" else ""}")
         }
         return Narrative(
@@ -201,7 +201,7 @@ object TemplateNarrator {
                 AppCategory.PAYMENT -> "Opened ${o.title} (payments)"
                 AppCategory.ALARM -> "Opened ${o.title} (alarm)"
                 AppCategory.CALLS -> "Phone app open" + (minutes?.let { " for $it min" } ?: "")
-                AppCategory.SERVICE, AppCategory.FOOD, AppCategory.SHOPPING, AppCategory.RIDE -> "Opened ${o.title}"
+                AppCategory.SERVICE, AppCategory.FOOD, AppCategory.SHOPPING, AppCategory.RIDE, AppCategory.TICKET -> "Opened ${o.title}"
                 else -> "Used ${o.title}" + (minutes?.let { " for $it min" } ?: "")
             }
             Source.AUDIO -> "Recorded audio" + (minutes?.let { ", $it min" } ?: "")

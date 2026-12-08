@@ -1,0 +1,50 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-08T13:30:00Z"
+ },
+ "title": "LifeCache Widgets",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 824,
+   "h": 2488,
+   "title": "A: Sky"
+  },
+  "StampSheet.dc.html": {
+   "x": 904,
+   "y": 0,
+   "w": 824,
+   "h": 2488,
+   "title": "B: Stamp sheet"
+  },
+  "Trail.dc.html": {
+   "x": 1808,
+   "y": 0,
+   "w": 824,
+   "h": 2488,
+   "title": "C: Trail"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "StampSheet.dc.html",
+  "Trail.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "kind": "title1",
+   "x": 0,
+   "y": -260,
+   "text": "LifeCache widget: three options, every size and state",
+   "maxW": 2632
+  }
+ },
+ "designSystems": []
+}

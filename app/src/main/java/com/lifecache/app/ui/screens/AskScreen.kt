@@ -4,13 +4,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.lifecache.app.designsystem.LcTheme
 import com.lifecache.app.designsystem.components.AnswerKind
 import com.lifecache.app.designsystem.components.AnswerLine
-import com.lifecache.app.designsystem.components.AskBar
+import com.lifecache.app.designsystem.components.AskDock
 import com.lifecache.app.designsystem.components.ConfidenceBadge
 import com.lifecache.app.designsystem.components.HeroBannerCard
 import com.lifecache.app.designsystem.components.LcCard
@@ -56,7 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Ask (`Ask.dc.html`): focused Ask bar, "Understood as" pills, dark headline answer card,
+ * Ask (`Ask.dc.html`): your question as a bubble, the Ask box docked at the bottom, "Understood as" pills, dark headline answer card,
  * conflict note, timeline of recorded/inferred lines with photo stamps, CTA, and other matches.
  */
 @Composable
@@ -67,7 +67,6 @@ fun AskScreen(
     onOpenWhy: (String) -> Unit,
 ) {
     val repo = appContainer().askRepository
-    var text by rememberSaveable { mutableStateOf(initialQuestion) }
     var asked by rememberSaveable { mutableStateOf(initialQuestion) }
     var answer by remember { mutableStateOf<Answer?>(null) }
     var tookMs by remember { mutableLongStateOf(0L) }
@@ -81,20 +80,33 @@ fun AskScreen(
     }
 
     val c = LcTheme.colors
-    LcScreen(title = "Ask", onBack = onBack) { padding ->
+    val questions = suggestions()
+    LcScreen(
+        title = if (asked.isBlank()) "" else "Ask",
+        onBack = onBack,
+        bottomBar = { AskDock(onAsk = { asked = it }, placeholder = if (asked.isBlank()) "Ask about your days…" else "Ask something else…") },
+    ) { padding ->
+        if (asked.isBlank()) {
+            AskStart(questions, onAsk = { asked = it }, modifier = Modifier.padding(padding))
+            return@LcScreen
+        }
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding).imePadding(),
+            Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                AskBar(
-                    value = text,
-                    onValueChange = { text = it },
-                    onAsk = { asked = text.trim() },
-                    showSearchIcon = false,
-                    activeBorder = true,
-                )
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    Text(
+                        asked,
+                        style = LcTheme.type.body.copy(fontWeight = FontWeight.SemiBold),
+                        color = c.text,
+                        modifier = Modifier
+                            .padding(start = 40.dp)
+                            .background(c.accentContainer, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp))
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
             }
             val a = answer
             if (a == null) {

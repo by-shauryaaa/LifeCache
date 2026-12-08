@@ -318,6 +318,7 @@ fun AskBar(
     placeholder: String = "Ask about your day…",
     showSearchIcon: Boolean = true,
     activeBorder: Boolean = false,
+    container: Color = LcTheme.colors.surface,
 ) {
     val c = LcTheme.colors
     val focusedLook = activeBorder || value.isNotBlank()
@@ -326,7 +327,7 @@ fun AskBar(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(c.surface)
+            .background(container)
             .border(if (focusedLook) 1.5.dp else 1.dp, if (focusedLook) c.accent else c.outline, RoundedCornerShape(18.dp))
             .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

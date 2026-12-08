@@ -1,356 +1,332 @@
 package com.lifecache.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lifecache.app.data.db.DayKey
-import com.lifecache.app.data.repo.DayView
+import com.lifecache.app.data.db.ObservationEntity
+import com.lifecache.app.data.repo.OpenConflict
+import com.lifecache.app.data.repo.bestImages
 import com.lifecache.app.designsystem.LcTheme
-import com.lifecache.app.designsystem.components.AskBar
-import com.lifecache.app.designsystem.components.Chevron
-import com.lifecache.app.designsystem.components.LcIcons
-import com.lifecache.app.designsystem.components.Pill
-import com.lifecache.app.designsystem.components.SectionLabel
+import com.lifecache.app.designsystem.components.RailKind
 import com.lifecache.app.designsystem.components.Stamp
-import com.lifecache.app.designsystem.components.StatusPill
-import com.lifecache.app.designsystem.components.Tag
 import com.lifecache.app.designsystem.components.Thumbnail
+import com.lifecache.app.designsystem.components.TimelineRow
 import com.lifecache.app.designsystem.components.eventIcon
+import com.lifecache.app.designsystem.components.label
 import com.lifecache.app.designsystem.components.mediaOf
-import com.lifecache.app.engine.Clusterer
+import com.lifecache.app.designsystem.components.tabBarSpace
 import com.lifecache.app.ui.Fmt
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
+import java.time.LocalTime
+import kotlinx.coroutines.flow.flowOf
 
-/** Home (`Main.dc.html`): header, Ask bar, Try asking pills, Latest day hero card, Earlier days, Permissions. */
+private val SIDE = 20.dp
+private const val MOMENTS = 4
+private const val EARLIER_DAYS = 14
+
+/**
+ * Home (`Home2.dc.html`): a greeting in the sky, where you are on the hill below it, questions to ask,
+ * the last few moments, a conflict still to settle, and earlier days as stamps.
+ */
 @Composable
 fun HomeScreen(
     onAsk: (String) -> Unit,
     onOpenDay: (String) -> Unit,
-    onOpenCalendar: () -> Unit,
+    onOpenEvent: (String) -> Unit,
+    onOpenWhy: (String) -> Unit,
+    onOpenDays: () -> Unit,
     onOpenSources: () -> Unit,
-    onOpenOnboarding: () -> Unit,
 ) {
     val container = appContainer()
-    val days by container.timelineRepository.days.collectAsStateWithLifecycle(emptyList())
+    val repo = container.timelineRepository
+    val loaded by repo.days.collectAsStateWithLifecycle(null)
     val demo by container.settings.demoMode.collectAsStateWithLifecycle()
+    val places by repo.places.collectAsStateWithLifecycle(emptyList())
+    val labels = remember(places) { places.associate { it.id to it.label } }
     val c = LcTheme.colors
-    val sorted = remember(days) { days.sortedByDescending { it.dayKey } }
-    val latest = sorted.firstOrNull()
 
-    Scaffold(containerColor = c.background, contentWindowInsets = WindowInsets.safeDrawing) { padding ->
+    val days = remember(loaded) { loaded.orEmpty().map { it.dayKey }.sortedDescending() }
+    val latest = days.firstOrNull()
+    val before = days.getOrNull(1)
+    val earlier = remember(days) { days.drop(1).take(EARLIER_DAYS) }
+    val day by remember(latest, demo) { latest?.let { repo.dayGraph(it) } ?: flowOf(null) }.collectAsStateWithLifecycle(null)
+    val dayBefore by remember(before, demo) { before?.let { repo.dayGraph(it) } ?: flowOf(null) }.collectAsStateWithLifecycle(null)
+    val photos by remember(earlier, demo) {
+        if (earlier.isEmpty()) flowOf(emptyMap()) else repo.firstPhotos(earlier.last(), earlier.first())
+    }.collectAsStateWithLifecycle(emptyMap())
+    val here by repo.currentPlace.collectAsStateWithLifecycle(null)
+    val conflicts by repo.openConflicts.collectAsStateWithLifecycle(emptyList())
+    val questions = suggestions(days)
+
+    val pictures = remember(day) { bestImages(day?.observations.orEmpty()).take(FAN_SIZE) }
+    val moments = remember(day, labels, conflicts) { day?.let { momentsOf(it, labels, conflicts) }.orEmpty() }
+    val older = remember(dayBefore, labels, conflicts) { dayBefore?.let { momentsOf(it, labels, conflicts) }.orEmpty() }
+
+    var hour by remember { mutableIntStateOf(LocalTime.now().hour) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hour = LocalTime.now().hour }
+    val sky = Sky.at(hour)
+
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize().background(c.background)) {
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            Modifier.fillMaxSize(),
+            state = list,
+            contentPadding = PaddingValues(bottom = tabBarSpace()),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
-            item { TopRow(demo, onOpenCalendar, onOpenSources) }
+            // With live tracking the hill is where you are; otherwise it's the last thing recorded.
+            val live = here
+            val top = if (live == null) moments.firstOrNull() else null
+            val date = latest?.let(DayKey::toDate)
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        LocalDate.now().format(TODAY),
-                        style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.SemiBold),
-                        color = c.textMuted,
-                    )
-                    Text(
-                        "Your days, rebuilt\nfrom evidence.",
-                        style = LcTheme.type.display.copy(fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp),
-                        color = c.text,
-                    )
-                }
-            }
-            item {
-                var question by rememberSaveable { mutableStateOf("") }
-                AskBar(
-                    value = question,
-                    onValueChange = { question = it },
-                    onAsk = { onAsk(question.trim()) },
-                    showSearchIcon = true,
+                SkyHeader(
+                    sky = sky,
+                    hello = greeting(hour),
+                    demo = demo,
+                    live = live != null,
+                    pill = when {
+                        live != null -> "Now"
+                        date == null -> "Welcome"
+                        date == LocalDate.now() -> "Latest"
+                        else -> relativeDay(date)
+                    },
+                    title = when {
+                        live != null -> "At ${live.label ?: "an unnamed place"}"
+                        date == null -> if (loaded == null || demo) "Loading…" else "Nothing yet"
+                        else -> top?.title ?: relativeDay(date)
+                    },
+                    detail = when {
+                        live != null -> "Since ${Fmt.time(live.since)}, ${duration(System.currentTimeMillis() - live.since)}"
+                        date == null -> if (loaded == null || demo) "" else "Tap to allow access"
+                        else -> top?.let { Fmt.range(it.time, it.end) } ?: LONG_DATE.format(date)
+                    },
+                    pictures = pictures,
+                    stampDate = date,
+                    onOpen = { if (latest != null) onOpenDay(latest) else onOpenSources() },
                 )
             }
-            item {
+            if (questions.isNotEmpty()) item { SuggestionChips(questions, onAsk) }
+            if (latest != null) {
+                // What the hill already says isn't "before this".
+                val rest = when {
+                    live != null -> moments.filterNot { it.title == "At ${live.label}" && it.end >= live.since }
+                    top == null -> moments
+                    else -> moments.drop(1)
+                }
+                val shown = rest.take(MOMENTS)
+                // Early in the day there's little to show yet, so carry on into the day before.
+                val more = if (shown.size < 2) older.take(MOMENTS - shown.size) else emptyList()
+                if (shown.isNotEmpty()) item {
+                    Column(Modifier.padding(horizontal = SIDE)) {
+                        Heading("Before this", Modifier.padding(bottom = 4.dp))
+                        Moments(shown, onOpenEvent, onOpenWhy)
+                    }
+                }
+                if (more.isNotEmpty() && before != null) item {
+                    Column(Modifier.padding(horizontal = SIDE)) {
+                        Heading(relativeDay(DayKey.toDate(before)), Modifier.padding(bottom = 4.dp))
+                        Moments(more, onOpenEvent, onOpenWhy)
+                    }
+                }
+            }
+            conflicts.firstOrNull()?.let { x -> item { ConflictCard(x, labels, onOpen = { onOpenEvent(x.event.id) }) } }
+            if (earlier.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Try asking")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EXAMPLES.forEach { (label, question) ->
-                            Pill(label, icon = label.icon(), onClick = { onAsk(question) })
-                        }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE), verticalAlignment = Alignment.CenterVertically) {
+                        Heading("Earlier", Modifier.weight(1f))
+                        Text(
+                            "All days",
+                            style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                            color = c.accent,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenDays).padding(horizontal = 8.dp, vertical = 10.dp),
+                        )
                     }
-                }
-            }
-            if (latest == null) {
-                item {
-                    Text(
-                        if (demo) "Loading demo data…" else "No data yet. Allow permissions, then Sync now on Sources.",
-                        style = LcTheme.type.body, color = c.textMuted,
-                    )
-                }
-            } else {
-                item(key = "latest:${latest.dayKey}") { LatestDay(latest.dayKey, onOpen = { onOpenDay(latest.dayKey) }) }
-            }
-            if (sorted.size > 1) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionLabel("Earlier days")
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = c.surface,
-                            border = BorderStroke(1.dp, c.outline),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column {
-                                sorted.drop(1).forEachIndexed { i, day ->
-                                    if (i > 0) HorizontalDivider(color = c.divider)
-                                    DayRow(day.dayKey, day.count, onClick = { onOpenDay(day.dayKey) })
-                                }
-                            }
-                        }
+                    LazyRow(contentPadding = PaddingValues(horizontal = SIDE, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(earlier, key = { it }) { key -> DayStamp(key, photos[key], onClick = { onOpenDay(key) }) }
                     }
-                }
-            }
-            item {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, c.outline, RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenOnboarding),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(LcIcons.VerifiedUser, null, modifier = Modifier.size(18.dp), tint = c.text)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Permissions", style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold), color = c.text)
                 }
             }
         }
+        StatusBarStrip(list, sky)
+    }
+}
+
+/** Keeps the clock readable: clear over the sky, then solid as the page slides under it. */
+@Composable
+private fun StatusBarStrip(list: LazyListState, sky: Sky) {
+    val c = LcTheme.colors
+    val bar = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this) }
+    val moved by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
+    val pastSky by remember(bar) {
+        derivedStateOf {
+            val header = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+            list.layoutInfo.totalItemsCount > 0 && list.layoutInfo.visibleItemsInfo.isNotEmpty() && (header == null || header.offset + header.size < bar)
+        }
+    }
+    if (moved) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background((if (pastSky) c.background else sky.top).copy(alpha = 0.96f)))
+
+    // The sky has its own colours, so the system's icons follow it rather than the theme.
+    val view = LocalView.current
+    val darkIcons = if (pastSky) !c.isDark else !sky.dark
+    DisposableEffect(darkIcons, c.isDark) {
+        val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        bars?.isAppearanceLightStatusBars = darkIcons
+        onDispose { bars?.isAppearanceLightStatusBars = !c.isDark }
     }
 }
 
 @Composable
-private fun TopRow(demo: Boolean, onOpenCalendar: () -> Unit, onOpenSources: () -> Unit) {
+private fun Heading(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = LcTheme.type.title.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp), color = LcTheme.colors.text, modifier = modifier)
+}
+
+@Composable
+private fun Moments(moments: List<Moment>, onOpenEvent: (String) -> Unit, onOpenWhy: (String) -> Unit) {
     val c = LcTheme.colors
-    Row(
-        Modifier.fillMaxWidth().height(48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Stamp(Modifier.size(34.dp), edge = 4.dp, hole = 1.6.dp, step = 6.dp) {
-            Box(Modifier.fillMaxSize().background(c.evidence, RoundedCornerShape(2.dp)), contentAlignment = Alignment.Center) {
-                Icon(LcIcons.History, null, tint = Color.White, modifier = Modifier.size(16.dp))
-            }
-        }
-        Text(
-            "LifeCache",
-            style = LcTheme.type.title.copy(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
-            color = c.text,
-            modifier = Modifier.weight(1f),
-        )
-        if (demo) StatusPill("Demo", color = c.inference, background = c.inferenceContainer, icon = LcIcons.Science)
-        else StatusPill("Real", color = c.evidence, background = c.evidenceContainer, icon = LcIcons.Smartphone)
-        Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenCalendar),
-            contentAlignment = Alignment.Center,
+    moments.forEachIndexed { i, m ->
+        TimelineRow(
+            time = Fmt.time(m.time),
+            isFirst = i == 0,
+            isLast = i == moments.lastIndex,
+            kind = if (m.kind == Tone.INFERRED) RailKind.INFERRED else RailKind.RECORDED,
+            railColor = when (m.kind) { Tone.CONFLICT -> c.conflict; Tone.INFERRED -> c.inference; Tone.RECORDED -> c.evidence },
+            bottomPadding = 10.dp,
         ) {
-            Icon(LcIcons.CalendarMonth, contentDescription = "Month view", tint = c.text, modifier = Modifier.size(20.dp))
-        }
-        Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenSources),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(LcIcons.Storage, contentDescription = "Sources", tint = c.text, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
-/** The newest day as a hero card (`Main.dc.html`): counts, tilted stamps, key event lines, "Open the day". */
-@Composable
-private fun LatestDay(dayKey: String, onOpen: () -> Unit) {
-    val c = LcTheme.colors
-    val repo = appContainer().timelineRepository
-    val day by remember(dayKey) { repo.dayGraph(dayKey) }.collectAsStateWithLifecycle(null)
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(22.dp),
-        color = c.surface,
-        border = BorderStroke(1.dp, c.outline),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            val d = day
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    SectionLabel("Latest day")
-                    Text(
-                        Fmt.day(dayKey),
-                        style = LcTheme.type.title.copy(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
-                        color = c.text,
-                    )
-                    if (d != null) {
-                        Text(summaryOf(d), style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.Medium), color = c.textMuted)
-                    }
-                }
-                val photos = d?.observations?.mapNotNull(::mediaOf).orEmpty()
-                if (photos.isNotEmpty()) {
-                    Box(Modifier.width(94.dp).height(72.dp)) {
-                        Thumbnail(photos[0], size = 56.dp, height = 66.dp, edge = 6.dp, hole = 2.4.dp, step = 8.dp, rotation = -6f)
-                        if (photos.size > 1) {
-                            Thumbnail(
-                                photos[photos.size / 2],
-                                size = 56.dp, height = 66.dp, edge = 6.dp, hole = 2.4.dp, step = 8.dp, rotation = 5f,
-                                modifier = Modifier.offset(x = 38.dp, y = 6.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            if (d != null) {
-                val events = d.events.filter { !Clusterer.isPhoneUse(it.id) }.sortedBy { it.start }.take(3)
-                Column {
-                    events.forEach { e ->
-                        val conflict = d.contradictionsOf(e.id).isNotEmpty()
-                        HorizontalDivider(color = c.divider)
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                Fmt.time(e.start),
-                                style = LcTheme.type.mono.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                color = c.textMuted,
-                                modifier = Modifier.width(44.dp),
-                            )
-                            Icon(eventIcon(e.title, conflict), null, tint = if (conflict) c.conflict else c.evidence, modifier = Modifier.size(18.dp))
-                            Text(
-                                e.title,
-                                style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                                color = c.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            when {
-                                conflict -> Tag(
-                                    if (e.title.startsWith("Class", ignoreCase = true)) "Missed?" else "Conflict",
-                                    color = c.conflict,
-                                    background = c.conflictContainer,
-                                )
-                                e.confidence >= 0.75 -> Box(Modifier.size(8.dp).background(c.evidence, CircleShape))
-                            }
-                        }
-                    }
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Open the day", style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.Bold), color = c.accent)
-                Icon(LcIcons.ArrowForward, null, tint = c.accent, modifier = Modifier.size(18.dp))
-            }
-        }
-    }
-}
-
-private fun summaryOf(d: DayView): String {
-    val events = d.events.count { !Clusterer.isPhoneUse(it.id) }
-    val parts = buildList {
-        add("$events event${if (events == 1) "" else "s"}")
-        if (d.inferences.isNotEmpty()) add("${d.inferences.size} inferred")
-        if (d.contradictions.isNotEmpty()) add("${d.contradictions.size} conflict${if (d.contradictions.size == 1) "" else "s"}")
-    }
-    return if (events == 0) "${d.observations.size} pieces of evidence" else parts.joinToString(" · ")
-}
-
-/** An earlier day (`Main.dc.html`): date stamp + day + evidence count + chevron. */
-@Composable
-private fun DayRow(dayKey: String, count: Int, onClick: () -> Unit) {
-    val c = LcTheme.colors
-    val date = DayKey.toDate(dayKey)
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Stamp(Modifier.width(46.dp).height(52.dp), edge = 5.dp, hole = 2.dp, step = 7.dp) {
             Column(
-                Modifier.fillMaxSize().background(c.surfaceMuted),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .clickable { if (m.loose) onOpenWhy(m.id) else onOpenEvent(m.id) }
+                    .padding(vertical = 10.dp),
             ) {
+                Text(m.title, style = LcTheme.type.title.copy(fontSize = 16.sp, lineHeight = 22.sp), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
-                    style = LcTheme.type.label.copy(fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.ExtraBold),
-                    color = c.textMuted,
+                    m.detail,
+                    style = LcTheme.type.bodyMuted.copy(lineHeight = 18.sp),
+                    color = when (m.tone) { Tone.CONFLICT -> c.conflict; Tone.INFERRED -> c.inference; Tone.RECORDED -> c.textMuted },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    "%02d".format(date.dayOfMonth),
-                    style = LcTheme.type.title.copy(fontSize = 17.sp, lineHeight = 18.sp, fontWeight = FontWeight.ExtraBold),
-                    color = c.text,
-                )
+                if (m.pictures.isNotEmpty()) {
+                    val one = m.pictures.size == 1
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        m.pictures.mapNotNull(::mediaOf).forEach {
+                            if (one) Thumbnail(it, size = 104.dp, height = 120.dp, edge = 6.dp, hole = 2.4.dp, step = 8.dp)
+                            else Thumbnail(it, size = 76.dp, height = 92.dp, edge = 6.dp)
+                        }
+                    }
+                }
             }
         }
-        Column(Modifier.weight(1f)) {
-            Text(Fmt.day(dayKey), style = LcTheme.type.title.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = c.text)
-            Text("$count pieces of evidence", style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.Medium), color = c.textMuted)
-        }
-        Chevron()
     }
 }
 
-private val TODAY = DateTimeFormatter.ofPattern("EEEE, d MMMM")
+/** Two sources disagree and the user hasn't said which is right: ask, right here. */
+@Composable
+private fun ConflictCard(x: OpenConflict, labels: Map<String, String>, onOpen: () -> Unit) {
+    val c = LcTheme.colors
+    val settle = rememberSettle()
+    Column(
+        Modifier.padding(horizontal = SIDE).fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp)).background(c.surface).border(1.dp, c.outline, RoundedCornerShape(24.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).background(c.conflictContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(eventIcon(x.event.title, conflict = true), null, tint = c.conflict, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    questionOf(x),
+                    style = LcTheme.type.title.copy(fontSize = 16.sp, lineHeight = 22.sp), color = c.text,
+                )
+                Text(
+                    "${relativeDay(DayKey.toDate(x.contradiction.dayKey))}. ${x.contradiction.explanation}",
+                    style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.textMuted,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            x.sides.forEach { o ->
+                val label = sideLabel(x, o, labels)
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().heightIn(min = 46.dp).clip(RoundedCornerShape(15.dp)).border(1.dp, c.outline, RoundedCornerShape(15.dp))
+                        .clickable { settle(x, o) }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, style = LcTheme.type.title.copy(fontSize = 14.sp), color = c.text, textAlign = TextAlign.Center) }
+            }
+        }
+    }
+}
 
-/** Questions matching `Main.dc.html` ("Try asking"), one tap each. */
-private val EXAMPLES = listOf(
-    "My presentation last Thursday" to "What happened during my college presentation last Thursday?",
-    "Did I attend the lab?" to "Did I attend the lab session?",
-    "When did I do laundry?" to "When did I do laundry?",
-)
-
-private fun String.icon() = when {
-    "presentation" in this -> LcIcons.CoPresent
-    "lab" in this -> LcIcons.Science
-    else -> LcIcons.LocalLaundryService
+/** An earlier day as a stamp: its first photo, or coloured paper. */
+@Composable
+private fun DayStamp(dayKey: String, photo: ObservationEntity?, onClick: () -> Unit) {
+    val date = DayKey.toDate(dayKey)
+    val media = photo?.let(::mediaOf)
+    val ink = if (media != null) Color.White else INK
+    Box(Modifier.size(88.dp, 104.dp).clickable(onClickLabel = Fmt.day(dayKey), onClick = onClick)) {
+        if (media != null) Thumbnail(media, size = 88.dp, height = 104.dp, edge = 6.dp)
+        else Stamp(Modifier.fillMaxSize(), edge = 6.dp, hole = 2.2.dp, step = 8.dp) { Box(Modifier.fillMaxSize().background(pastel(date))) }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(6.dp)
+                .then(if (media != null) Modifier.background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.65f))) else Modifier)
+                .padding(7.dp),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Text(date.dayOfMonth.toString(), style = LcTheme.type.display.copy(fontSize = 24.sp, lineHeight = 26.sp), color = ink)
+            Text(date.shortDay(), style = LcTheme.type.label, color = ink)
+        }
+    }
 }

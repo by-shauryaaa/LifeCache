@@ -1,0 +1,28 @@
+{
+  "_note": "SYNTHETIC. Laundry and movie tickets paid by UPI, then a football match the location confirms.",
+  "name": "Laundry and football",
+  "weekday": "FRIDAY",
+  "observations": [
+    {"id": "demo:fri:loc:hostel-am", "source": "LOCATION", "start": "07:55", "end": "09:10", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:fri:app:clock", "source": "APP_USAGE", "start": "08:00", "end": "08:00:40", "title": "Clock", "appCategory": "ALARM", "uri": "package:com.google.android.deskclock", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:app:clock-2", "source": "APP_USAGE", "start": "08:10", "end": "08:10:40", "title": "Clock", "appCategory": "ALARM", "uri": "package:com.google.android.deskclock", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:loc:campus", "source": "LOCATION", "start": "09:35", "end": "13:15", "title": "At Campus", "place": "demo:place:campus", "lat": 28.6178, "lng": 77.2108, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:fri:cal:networks", "source": "CALENDAR", "start": "09:45", "end": "10:45", "title": "Computer Networks", "text": "Room 204, Main Block\nCalendar: Classes", "place": "demo:place:room204", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:fri:app:gpay-lunch", "source": "APP_USAGE", "start": "13:02", "end": "13:03", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:loc:hostel", "source": "LOCATION", "start": "13:45", "end": "17:05", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:fri:app:wash", "source": "APP_USAGE", "start": "14:20", "end": "14:23:00", "title": "WashMate", "appCategory": "SERVICE", "uri": "package:com.example.washmate", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:app:gpay", "source": "APP_USAGE", "start": "14:23:10", "end": "14:23:50", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:app:wash-2", "source": "APP_USAGE", "start": "14:24:02", "end": "14:25:10", "title": "WashMate", "appCategory": "SERVICE", "uri": "package:com.example.washmate", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:app:bms", "source": "APP_USAGE", "start": "15:30", "end": "15:36:00", "title": "BookMyShow", "appCategory": "TICKET", "uri": "package:com.bt.bms", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:app:gpay-2", "source": "APP_USAGE", "start": "15:36:10", "end": "15:36:50", "title": "Google Pay", "appCategory": "PAYMENT", "uri": "package:com.google.android.apps.nbu.paisa.user", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:app:bms-2", "source": "APP_USAGE", "start": "15:37:02", "end": "15:38:10", "title": "BookMyShow", "appCategory": "TICKET", "uri": "package:com.bt.bms", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:shot:1", "source": "SCREENSHOT", "start": "15:40", "title": "Screenshot", "text": "Movie tickets booked", "uri": "seed:ticket/Screenshot_1540.png", "reliability": 0.65, "uncertaintySec": 1},
+    {"id": "demo:fri:app:instagram", "source": "APP_USAGE", "start": "16:10", "end": "16:35", "title": "Instagram", "appCategory": "SOCIAL", "uri": "package:com.instagram.android", "reliability": 0.7, "uncertaintySec": 1},
+    {"id": "demo:fri:loc:ground", "source": "LOCATION", "start": "17:28", "end": "19:12", "title": "At Sports Ground", "place": "demo:place:ground", "lat": 28.6136, "lng": 77.2168, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:fri:cal:football", "source": "CALENDAR", "start": "17:30", "end": "19:00", "title": "Football match", "text": "Sports Ground", "place": "demo:place:ground", "reliability": 0.5, "uncertaintySec": 0},
+    {"id": "demo:fri:photo:2058", "source": "PHOTO", "start": "17:50", "title": "IMG_2058", "place": "demo:place:ground", "lat": 28.6136, "lng": 77.2168, "accuracyM": 8, "uri": "seed:sunset/IMG_2058.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:fri:photo:2061", "source": "PHOTO", "start": "18:41", "title": "IMG_2061", "place": "demo:place:ground", "lat": 28.6136, "lng": 77.2168, "accuracyM": 8, "uri": "seed:pitch/IMG_2061.jpg", "reliability": 0.85, "uncertaintySec": 0},
+    {"id": "demo:fri:loc:hostel-pm", "source": "LOCATION", "start": "19:40", "end": "23:20", "title": "At Hostel", "place": "demo:place:hostel", "lat": 28.61, "lng": 77.2, "accuracyM": 20, "reliability": 0.8, "uncertaintySec": 120},
+    {"id": "demo:fri:app:whatsapp", "source": "APP_USAGE", "start": "20:15", "end": "20:32", "title": "WhatsApp", "appCategory": "MESSAGING", "uri": "package:com.whatsapp", "reliability": 0.7, "uncertaintySec": 1}
+  ]
+}

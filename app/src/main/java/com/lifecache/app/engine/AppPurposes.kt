@@ -21,6 +21,7 @@ import com.lifecache.app.data.db.AppCategory.SHOPPING
 import com.lifecache.app.data.db.AppCategory.SLIDES
 import com.lifecache.app.data.db.AppCategory.SOCIAL
 import com.lifecache.app.data.db.AppCategory.SYSTEM
+import com.lifecache.app.data.db.AppCategory.TICKET
 import com.lifecache.app.data.db.AppCategory.VIDEO
 import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
@@ -51,7 +52,7 @@ object AppPurposes {
     }
 
     /** Apps you open to get something done (and maybe pay for): they make errand events. */
-    val ERRANDS = setOf(SERVICE, FOOD, SHOPPING, RIDE)
+    val ERRANDS = setOf(SERVICE, FOOD, SHOPPING, RIDE, TICKET)
 
     /** Apps that only say the phone was in use: folded into "Phone use", never events of their own. */
     val BACKGROUND = setOf(MESSAGING, MAIL, SOCIAL, VIDEO, BROWSER, MUSIC, CAMERA, OTHER)
@@ -63,6 +64,7 @@ object AppPurposes {
         fun any(vararg words: String) = parts.any { p -> words.any { w -> p == w || (w.length >= 5 && p.contains(w)) } }
         return when {
             any("laundry", "washer", "vend", "justvend") -> SERVICE
+            any("redbus", "irctc", "ixigo", "makemytrip", "goibibo", "bookmyshow", "confirmtkt", "cleartrip", "abhibus", "district", "ticket", "tickets") -> TICKET
             any("upi", "wallet", "pay", "paisa", "bhim") -> PAYMENT
             any("deskclock", "alarmclock", "alarm", "clock") -> ALARM
             any("dialer", "incallui", "truecaller") -> CALLS
@@ -131,6 +133,13 @@ object AppPurposes {
             SHOPPING, "in.amazon.mShop.android.shopping", "com.flipkart.android", "com.myntra.android", "com.ril.ajio",
             "com.thesouledstore", "com.tul.tatacliq", "com.lenskart.app", "com.meesho.supply", "com.fsn.nykaa",
             "com.snapdeal.main", "com.hyugalife", "com.jpl.jiomart", "com.decathlon.app", "club.cred.store",
+        )
+        // Bus, train, flight, movie and event tickets
+        all(
+            TICKET, "in.redbus.android", "cris.org.in.prs.ima", "com.cris.utsmobile", "com.ixigo", "com.ixigo.train.ixitrain",
+            "com.confirmtkt.lite", "com.railyatri.in", "com.makemytrip", "com.goibibo", "com.cleartrip.android",
+            "com.easemytrip.android", "com.yatra.base", "com.app.abhibus", "in.goindigo.android", "com.bt.bms",
+            "com.application.zomato.district", "in.insider.consumer",
         )
         // Laundry, vending, utilities, home services
         all(

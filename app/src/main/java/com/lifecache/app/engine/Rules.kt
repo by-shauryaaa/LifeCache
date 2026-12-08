@@ -192,11 +192,15 @@ object InferenceRules {
         )
     }
 
+    /** [back]: the same errand app again seconds after the payment, when there is one. */
+    private data class Paid(val errand: ObservationEntity, val payment: ObservationEntity, val back: ObservationEntity?)
+
     /**
-     * The errand app and the payment app after it, if the payment came within 15 min. Skipped when
+     * The errand app and the payment app after it (a straight there-and-back first), if the payment came within 15 min. Skipped when
      * a different errand app opens right after the payment: it could have paid for either.
      */
-    private fun paidPair(f: DayFacts, c: Cluster, errands: Set<AppCategory>): Pair<ObservationEntity, ObservationEntity>? {
+    private fun paidPair(f: DayFacts, c: Cluster, errands: Set<AppCategory>): Paid? {
+        var found: Paid? = null
         val items = c.members.filter { it.source == Source.APP_USAGE }
         for (p in items.filter { it.appCategory == AppCategory.PAYMENT }) {
             val e = items.filter { it.appCategory in errands && it.startTime <= p.startTime && p.startTime - Aligner.end(it) <= C.PAID_WINDOW_MS }
@@ -210,14 +214,17 @@ object InferenceRules {
                     )
             }
             if (ambiguous) continue
-            return e to p
+            val back = items.filter { it.title == e.title && it.startTime in Aligner.end(p)..(Aligner.end(p) + C.HANDOFF_MS) }
+                .minByOrNull { it.startTime }?.takeIf { p.startTime - Aligner.end(e) <= C.HANDOFF_MS }
+            if (back != null) return Paid(e, p, back)
+            if (found == null) found = Paid(e, p, null)
         }
-        return null
+        return found
     }
 
-    /** R6: a laundry/vending/food/shopping app, then a payment app within 15 min → likely paid for it. */
+    /** R6: a laundry/vending/food/shopping/ticket app, then a payment app within 15 min → likely paid for it. */
     fun paidFor(f: DayFacts): List<InferenceDraft> = f.clusters.filter { it.kind == Kind.PURPOSE && it.purpose in PAYABLE }.mapNotNull { c ->
-        val (e, p) = paidPair(f, c, PAYABLE) ?: return@mapNotNull null
+        val (e, p, back) = paidPair(f, c, PAYABLE) ?: return@mapNotNull null
         val words = (e.title + " " + e.sourceUri).lowercase()
         val what = when (e.appCategory) {
             AppCategory.SERVICE -> when {
@@ -226,14 +233,18 @@ object InferenceRules {
                 else -> "paid for ${e.title}"
             }
             AppCategory.FOOD -> "ordered food on ${e.title}"
+            AppCategory.TICKET -> "paid for a ${if ("district" in words) "ticket or booking" else "ticket"} on ${e.title}"
             else -> "bought something on ${e.title}"
         }
         val after = maxOf(0L, p.startTime - Aligner.end(e))
         InferenceDraft(
-            kind = PAID, ruleId = "R6_PAID_FOR", start = e.startTime, end = Aligner.end(p), confidence = C.PAID_CONFIDENCE,
-            explanation = "Likely $what via ${p.title}: ${p.title} opened ${f.clock.minutes(after)} after ${e.title}, at ${f.clock.t(p.startTime)}. " +
-                "Only the app switch is known, not the amount.",
-            sourceIds = listOf(e.id, p.id),
+            kind = PAID, ruleId = "R6_PAID_FOR", start = e.startTime, end = Aligner.end(p),
+            confidence = if (back != null) C.PAID_HANDOFF_CONFIDENCE else C.PAID_CONFIDENCE,
+            explanation = "Likely $what via ${p.title}: " + (
+                if (back != null) "you went from ${e.title} to ${p.title} at ${f.clock.t(p.startTime)} and straight back, as in a UPI checkout. "
+                else "${p.title} opened ${f.clock.minutes(after)} after ${e.title}, at ${f.clock.t(p.startTime)}. "
+                ) + "Only the app switch is known, not the amount or whether it went through.",
+            sourceIds = listOfNotNull(e.id, p.id, back?.id),
             clusterKey = c.key,
         )
     }
@@ -255,7 +266,7 @@ object InferenceRules {
         }
         val why = buildList {
             add("${app.title} open ${f.clock.range(app.startTime, Aligner.end(rideApps.last()))}")
-            paid?.let { add("${it.second.title} opened at ${f.clock.t(it.second.startTime)}") }
+            paid?.let { add("${it.payment.title} opened at ${f.clock.t(it.payment.startTime)}") }
             moved?.let { (a, b) ->
                 val to = Facts.placeLabel(b.placeId, f.places)
                 add("you left ${Facts.placeLabel(a.placeId, f.places) ?: "where you were"} at ${f.clock.t(a.end)}" + (to?.let { " and reached $it" } ?: ""))
@@ -263,8 +274,8 @@ object InferenceRules {
         }
         InferenceDraft(
             kind = RIDE, ruleId = "R7_RIDE", start = c.start, end = c.end, confidence = conf,
-            explanation = "Likely took a ${app.title} ride: ${why.joinToString(", ")}.",
-            sourceIds = rideApps.map { it.id } + listOfNotNull(paid?.second?.id) +
+            explanation = "Likely took ${if (app.title.first().uppercaseChar() in "AEIOU") "an" else "a"} ${app.title} ride: ${why.joinToString(", ")}.",
+            sourceIds = rideApps.map { it.id } + listOfNotNull(paid?.payment?.id) +
                 listOfNotNull(moved?.first?.stays?.last()?.id, moved?.second?.stays?.first()?.id),
             clusterKey = c.key,
         )
@@ -331,7 +342,7 @@ object InferenceRules {
         )
     }
 
-    private val PAYABLE = setOf(AppCategory.SERVICE, AppCategory.FOOD, AppCategory.SHOPPING)
+    private val PAYABLE = setOf(AppCategory.SERVICE, AppCategory.FOOD, AppCategory.SHOPPING, AppCategory.TICKET)
 
     private fun bestCluster(f: DayFacts, s: Span): Cluster? =
         f.clusters.filter { it.span.overlaps(s) }.maxWithOrNull(

@@ -1,12 +1,16 @@
 package com.lifecache.app.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,16 +36,24 @@ fun LcScreen(
     onBack: (() -> Unit)? = null,
     subtitle: String? = null,
     quietTitle: Boolean = false,
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         containerColor = LcTheme.colors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+            // Scaffold doesn't inset its top bar: without this the title sits under the status bar.
+            Column(
+                Modifier
+                    .background(LcTheme.colors.background)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            ) {
                 LcTopBar(title = title, onBack = onBack, subtitle = subtitle, quietTitle = quietTitle)
             }
         },
+        bottomBar = bottomBar,
         content = content,
     )
 }
