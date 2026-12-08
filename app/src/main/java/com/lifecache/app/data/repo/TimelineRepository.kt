@@ -38,6 +38,14 @@ class TimelineRepository(
     val places: Flow<List<KnownPlaceEntity>> =
         activeDataset.flatMapLatest { db.knownPlaceDao().observeAll(it) }
 
+    /** Month view: up to [limit] photos of the range, newest first. */
+    fun photos(from: String, to: String, limit: Int = 8): Flow<List<ObservationEntity>> =
+        activeDataset.flatMapLatest { db.observationDao().observePhotos(it, from, to, limit) }
+
+    /** Month view: each day's first photo, by day key. */
+    fun firstPhotos(from: String, to: String): Flow<Map<String, ObservationEntity>> =
+        activeDataset.flatMapLatest { ds -> db.observationDao().observeFirstPhotos(ds, from, to).map { l -> l.associateBy { it.dayKey } } }
+
     fun observationsForDay(dayKey: String): Flow<List<ObservationEntity>> =
         activeDataset.flatMapLatest { db.observationDao().observeDay(it, dayKey) }
 

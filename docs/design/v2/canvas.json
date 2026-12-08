@@ -1,0 +1,100 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "Ask.dc.html": {
+   "h": 960,
+   "title": "Ask",
+   "w": 390,
+   "x": 1410,
+   "y": 0
+  },
+  "Event.dc.html": {
+   "h": 1400,
+   "title": "Event reconstruction",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "Main.dc.html": {
+   "h": 1120,
+   "title": "Home",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "Onboarding.dc.html": {
+   "h": 940,
+   "title": "Permissions",
+   "w": 390,
+   "x": 3290,
+   "y": 0
+  },
+  "Sources.dc.html": {
+   "h": 1110,
+   "title": "Sources",
+   "w": 390,
+   "x": 2820,
+   "y": 0
+  },
+  "Timeline.dc.html": {
+   "h": 900,
+   "title": "Day timeline",
+   "w": 390,
+   "x": 470,
+   "y": 0
+  },
+  "WhyEvidence.dc.html": {
+   "h": 900,
+   "title": "Why: evidence",
+   "w": 390,
+   "x": 1880,
+   "y": 0
+  },
+  "WhyInference.dc.html": {
+   "h": 740,
+   "title": "Why: inference",
+   "w": 390,
+   "x": 2350,
+   "y": 0
+  },
+  "Calendar.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Month calendar"
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-06T10:40:00Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "t1": {
+   "kind": "title1",
+   "maxW": 4150,
+   "text": "LifeCache \u00b7 every screen (Manrope \u00b7 Material Symbols \u00b7 stamps)",
+   "w": 240,
+   "x": 0,
+   "y": -260
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Timeline.dc.html",
+  "Event.dc.html",
+  "Ask.dc.html",
+  "WhyEvidence.dc.html",
+  "WhyInference.dc.html",
+  "Sources.dc.html",
+  "Onboarding.dc.html",
+  "Calendar.dc.html"
+ ],
+ "pages": [],
+ "title": "LifeCache Screens v2"
+}

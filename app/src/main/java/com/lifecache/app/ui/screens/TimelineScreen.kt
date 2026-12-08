@@ -1,16 +1,26 @@
 package com.lifecache.app.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lifecache.app.data.db.EdgeType
 import com.lifecache.app.data.db.EventEntity
@@ -21,15 +31,15 @@ import com.lifecache.app.designsystem.components.EventCard
 import com.lifecache.app.designsystem.components.EvidenceCard
 import com.lifecache.app.designsystem.components.InferenceCard
 import com.lifecache.app.designsystem.components.PhoneUseRow
+import com.lifecache.app.designsystem.components.RailKind
+import com.lifecache.app.designsystem.components.TimelineRow
 import com.lifecache.app.designsystem.components.mediaOf
 import com.lifecache.app.engine.Clusterer
-import com.lifecache.app.designsystem.components.TimelineRow
 import com.lifecache.app.ui.Fmt
 
 /**
- * Day timeline (GUIDE §12.3 #3): the engine's events on a solid rail, and inferences that sit
- * between events (travel) on a dashed one. Tap an event for its reconstruction.
- * Until a day has been built, its raw evidence is shown instead.
+ * Day timeline (`Timeline.dc.html`): solid rail for recorded events, dashed rail for loose
+ * inferences, dotted rail for quiet phone-use rows. Tap an event for its reconstruction.
  */
 @Composable
 fun TimelineScreen(
@@ -53,7 +63,10 @@ fun TimelineScreen(
     }
     LcScreen(title = Fmt.day(dayKey), onBack = onBack, subtitle = subtitle) { padding ->
         val d = day
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp)) {
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
+        ) {
             when {
                 d == null -> item { Text("Loading…", style = LcTheme.type.body, color = LcTheme.colors.textMuted) }
                 d.events.isEmpty() && d.observations.isEmpty() -> item {
@@ -74,27 +87,45 @@ fun TimelineScreen(
                         val first = i == 0
                         val last = i == rows.lastIndex
                         when (r) {
-                            is Row.Event -> if (Clusterer.isPhoneUse(r.e.id)) TimelineRow(
-                                time = Fmt.time(r.e.start), isFirst = first, isLast = last,
-                                dashed = true, railColor = LcTheme.colors.textMuted,
-                            ) {
-                                PhoneUseRow(r.e.title, Fmt.range(r.e.start, r.e.end), onClick = { onOpenEvent(r.e.id) })
-                            } else TimelineRow(time = Fmt.time(r.e.start), isFirst = first, isLast = last) {
-                                EventCard(
-                                    title = r.e.title,
-                                    timeRange = Fmt.range(r.e.start, r.e.end),
-                                    confidence = r.e.confidence,
-                                    evidenceCount = d.supportsOf(r.e.id).size,
-                                    place = r.e.placeId?.let { labels[it] },
-                                    conflicts = d.contradictionsOf(r.e.id).size,
-                                    inferences = d.inferencesOf(r.e.id).size,
-                                    media = d.supportsOf(r.e.id).toSet().let { ids -> d.observations.filter { it.id in ids }.mapNotNull(::mediaOf) },
-                                    onClick = { onOpenEvent(r.e.id) },
-                                )
+                            is Row.Event -> if (Clusterer.isPhoneUse(r.e.id)) {
+                                TimelineRow(
+                                    time = Fmt.time(r.e.start), isFirst = first, isLast = last,
+                                    kind = RailKind.PHONE,
+                                ) {
+                                    PhoneUseRow(r.e.title, Fmt.range(r.e.start, r.e.end), onClick = { onOpenEvent(r.e.id) })
+                                }
+                            } else {
+                                val conflicts = d.contradictionsOf(r.e.id)
+                                val inferences = d.inferencesOf(r.e.id)
+                                val media = d.supportsOf(r.e.id).toSet().let { ids -> d.observations.filter { it.id in ids }.mapNotNull(::mediaOf) }
+                                val inlineInf = inferences.firstOrNull()?.takeIf { media.isEmpty() && conflicts.isEmpty() }?.let { inf ->
+                                    inf.kind to "${inferenceTitle(inf.kind)} · ${"%.2f".format(inf.confidence)}"
+                                }
+                                val conflictHint = conflicts.firstOrNull()?.explanation?.substringBefore(" for ")?.takeIf { it.length <= 28 }
+                                    ?: conflicts.firstOrNull()?.let { "Sources disagree" }
+                                TimelineRow(
+                                    time = Fmt.time(r.e.start), isFirst = first, isLast = last,
+                                    kind = RailKind.RECORDED,
+                                    railColor = if (conflicts.isNotEmpty()) LcTheme.colors.conflict else LcTheme.colors.evidence,
+                                ) {
+                                    EventCard(
+                                        title = r.e.title,
+                                        timeRange = Fmt.range(r.e.start, r.e.end),
+                                        confidence = r.e.confidence,
+                                        evidenceCount = d.supportsOf(r.e.id).size,
+                                        place = r.e.placeId?.let { labels[it] },
+                                        conflicts = conflicts.size,
+                                        inferences = inferences.size,
+                                        media = media,
+                                        inlineInference = inlineInf,
+                                        conflictHint = conflictHint,
+                                        onClick = { onOpenEvent(r.e.id) },
+                                    )
+                                }
                             }
                             is Row.Inference -> TimelineRow(
                                 time = Fmt.time(r.i.start), isFirst = first, isLast = last,
-                                dashed = true, railColor = LcTheme.colors.inference,
+                                kind = RailKind.INFERRED,
                             ) {
                                 InferenceCard(
                                     title = inferenceTitle(r.i.kind),
@@ -103,6 +134,7 @@ fun TimelineScreen(
                                     signals = d.edges.count { it.fromId == r.i.id && it.type == EdgeType.DERIVED_FROM },
                                     timeRange = Fmt.range(r.i.start, r.i.end),
                                     kind = r.i.kind,
+                                    showMeta = false,
                                     onClick = { onOpenItem(r.i.id) },
                                 )
                             }
@@ -128,16 +160,29 @@ private fun rows(d: DayView): List<Row> =
 
 private const val PHONE_ROW_MIN_MS = 2 * 60_000L
 
-/** What the rail styles mean: solid recorded, dashed inferred, quiet phone use. */
+/** Legend matching `Timeline.dc.html`: drawn solid, dashed, and dotted bars. */
 @Composable
 private fun Legend() {
     val c = LcTheme.colors
-    androidx.compose.foundation.layout.Row(
-        Modifier.padding(start = 4.dp, bottom = 12.dp),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
-    ) {
-        Text("━ Recorded", style = LcTheme.type.label, color = c.evidence)
-        Text("┅ Inferred", style = LcTheme.type.label, color = c.inference)
-        Text("┄ Phone use", style = LcTheme.type.label, color = c.textMuted)
+    Row(Modifier.padding(start = 4.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LegendSwatch("Recorded", c.evidence, dashed = false, dotted = false)
+        LegendSwatch("Inferred", c.inference, dashed = true, dotted = false)
+        LegendSwatch("Phone use", c.textMuted, dashed = false, dotted = true, lineColor = c.textSubtle)
+    }
+}
+
+@Composable
+private fun LegendSwatch(label: String, textColor: Color, dashed: Boolean, dotted: Boolean, lineColor: Color = textColor) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Canvas(Modifier.size(width = 14.dp, height = 4.dp)) {
+            val y = size.height / 2f
+            val effect = when {
+                dashed -> PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
+                dotted -> PathEffect.dashPathEffect(floatArrayOf(2f, 4f))
+                else -> null
+            }
+            drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx(), pathEffect = effect)
+        }
+        Text(label, style = LcTheme.type.label.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = textColor)
     }
 }

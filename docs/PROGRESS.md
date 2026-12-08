@@ -425,3 +425,14 @@ Day 1 ran into the morning of Day 2 because the phone wasn't connected until tod
     - Home rebuilt: data pill, Ask, example pills, a "Latest day" hero card (counts, stamps, first events), earlier days as date stamps.
     - Timeline: counts in the top bar, legend. Event header shows the calendar name when there's no place.
     - Ask: dark answer card, "understood as" pills.
+
+- **[17:10] [AGY]** : Full v2 UI rebuild across every screen (`docs/design/v2/*.dc.html`, both light and dark themes).
+  - Updated `Tokens.kt` (full light/dark v2 tokens including `inferenceSurface`/`inferenceBorder`, `conflictBorder`, `heroSurface`/`heroHighlight`, `accentContainer`, `divider`, `pill`), `LcIcons.kt` (added `SmartDisplay`), `Icons.kt` (`observationIcon` / `appIcon`), `Kit.kt` (`LcTopBar`, `HeroBannerCard`, `DashedCard`, `LcSwitch`, `ListCard`), `Thumbnail.kt` (customizable stamp paper/perforations + badge), `TimelineRail.kt` (`RailKind.RECORDED`/`INFERRED`/`PHONE`), `MiniGraph.kt` (`260.dp` card, orbit ring, center icon, conflict square), and `EngineCards.kt`.
+  - Rebuilt from scratch to match their v2 frames: `HomeScreen.kt` (added calendar button → `calendar` route, `0A7564` stamp logo, 3 example pills, `LatestDay` hero), `CalendarScreen.kt` (new `calendar` route with 7-stamp collage, month switcher, grid cells, system light/dark support), `TimelineScreen.kt` (drawn legend, 3-style rail, inline inference/conflict cards), `EventScreen.kt` (unified `Evidence` card with collapsible groups + `"Show N more"`, unified `"How sure, and why"` card), `AskScreen.kt` (active border bar, dark hero, photo stamp lines, primary CTA, unified `"Other matches"`), `WhyScreen.kt` (hero stamp + provenance `FactRow`s, dashed inference hero + rule-flow chips + confidence card, red conflict variant), `SourcesScreen.kt` (dark sync hero, `LcSwitch`es, tracking card, place naming), and `OnboardingScreen.kt` (privacy banner, unified permissions card).
+  - Verified: `.\gradlew.bat assembleDebug testDebugUnitTest` succeeded (70 tests across 8 suites, 0 failures/errors; `aapt2 dump permissions` confirms 0 `INTERNET` permissions). Backed up phone DB to `backup/2026-12-06-1705-lifecache.db*`; in-place `adb install -r` timed out waiting on the device (likely a phone-screen prompt or locked screen).
+
+## 2026-12-08 (Tue)
+
+- **[14:12] [CC]** : Privacy cleanup, approved by the DEV. Real-day details in this log, GUIDE §22, two test files and the old design mockup are now generic or invented; the log was wrong to say nothing personal had been committed. Some commit hashes quoted above no longer match. 70/70 tests pass.
+
+- **[15:08] [CC]** : Committed AGY's v2 UI rebuild. Debug build and 70/70 tests pass, and the APK has no `INTERNET` permission.

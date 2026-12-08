@@ -47,15 +47,16 @@ fun Stamp(
     hole: Dp = 2.4.dp,
     step: Dp = 8.dp,
     rotation: Float = 0f,
+    paperColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
-    val paper = if (LcTheme.colors.isDark) Color(0xFFF1F1ED) else Color.White
+    val paper = paperColor ?: if (LcTheme.colors.isDark) Color(0xFFF1F1ED) else Color.White
     Box(
         modifier
             .graphicsLayer { rotationZ = rotation; compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 val r = hole.toPx()
-                drawRect(Color.Black.copy(alpha = 0.10f), topLeft = Offset(0f, 1.5.dp.toPx()), size = size)
+                drawRect(Color.Black.copy(alpha = 0.12f), topLeft = Offset(0f, 2.dp.toPx()), size = size)
                 drawRect(paper)
                 drawContent()
                 fun along(length: Float, at: (Float) -> Unit) {
@@ -76,30 +77,58 @@ fun Stamp(
     ) { content() }
 }
 
+private val DEMO_PALETTES = listOf(
+    listOf(Color(0xFF9CC3B9), Color(0xFF3E7F73)),
+    listOf(Color(0xFFB8C4F0), Color(0xFF4F63B8)),
+    listOf(Color(0xFFF2C98B), Color(0xFFC27A2C)),
+    listOf(Color(0xFF8E6BD8), Color(0xFFE58A3A)),
+    listOf(Color(0xFF9AA3B2), Color(0xFF4A5160)),
+)
+
 /**
  * A photo/screenshot on a stamp. Real items load from their `content://` URI on the phone (Coil, no
- * network). Demo items have no file, so they get a drawn tile with their name instead.
+ * network). Demo items have no file, so they get a warm/editorial gradient tile.
  */
 @Composable
-fun Thumbnail(media: Media, size: Dp, modifier: Modifier = Modifier, rotation: Float = 0f) {
+fun Thumbnail(
+    media: Media,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    height: Dp = size,
+    edge: Dp = if (size >= 100.dp) 9.dp else 5.dp,
+    hole: Dp = if (size >= 100.dp) 3.dp else 2.2.dp,
+    step: Dp = if (size >= 100.dp) 10.dp else 8.dp,
+    rotation: Float = 0f,
+    badge: String? = null,
+) {
     val c = LcTheme.colors
-    val edge = if (size >= 100.dp) 8.dp else 5.dp
-    Stamp(modifier.size(size), edge = edge, rotation = rotation) {
-        if (media.uri.startsWith("content://")) {
-            AsyncImage(
-                model = media.uri,
-                contentDescription = media.title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().background(c.surfaceMuted),
-            )
-        } else {
-            Box(
-                Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF9CC3B9), Color(0xFF3E7F73)))),
-                contentAlignment = Alignment.BottomStart,
-            ) {
-                if (size >= 64.dp) Text(
-                    media.title, style = LcTheme.type.label, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(4.dp),
+    Stamp(modifier.size(width = size, height = height), edge = edge, hole = hole, step = step, rotation = rotation) {
+        Box(Modifier.fillMaxSize()) {
+            if (media.uri.startsWith("content://")) {
+                AsyncImage(
+                    model = media.uri,
+                    contentDescription = media.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().background(c.surfaceMuted),
+                )
+            } else {
+                val colors = DEMO_PALETTES[kotlin.math.abs(media.title.hashCode()) % DEMO_PALETTES.size]
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors)))
+            }
+            if (badge != null) {
+                Text(
+                    badge,
+                    style = LcTheme.type.label.copy(fontSize = androidx.compose.ui.unit.TextUnit.Unspecified).let {
+                        LcTheme.type.label
+                    },
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                        .background(Color.Black.copy(alpha = 0.32f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
                 )
             }
         }
@@ -108,7 +137,7 @@ fun Thumbnail(media: Media, size: Dp, modifier: Modifier = Modifier, rotation: F
 
 /** Up to [max] stamps in a row, "+N" after that. */
 @Composable
-fun ThumbnailStrip(media: List<Media>, modifier: Modifier = Modifier, size: Dp = 54.dp, max: Int = 4) {
+fun ThumbnailStrip(media: List<Media>, modifier: Modifier = Modifier, size: Dp = 54.dp, max: Int = 3) {
     if (media.isEmpty()) return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         media.take(max).forEach { Thumbnail(it, size) }

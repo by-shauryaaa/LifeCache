@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&amp;display=block" rel="stylesheet">
+<style>
+body{margin:0;font-family:Manrope,system-ui,sans-serif}
+.ms{font-family:'Material Symbols Rounded';font-weight:400;font-style:normal;font-size:20px;line-height:1;display:inline-block;white-space:nowrap;font-feature-settings:'liga';-webkit-font-smoothing:antialiased}
+.stamp{background:radial-gradient(circle,transparent 2.4px,#fff 2.9px) -4px -4px/8px 8px;padding:6px;box-sizing:border-box;filter:drop-shadow(0 1px 1px rgba(20,22,28,.16)) drop-shadow(0 4px 8px rgba(20,22,28,.10))}
+.tnum{font-variant-numeric:tabular-nums}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:1120px;box-sizing:border-box;background:#F7F7F5;color:#16181D;display:flex;flex-direction:column;padding:20px 20px 28px;gap:18px;font-family:Manrope,sans-serif">
+
+  <div style="display:flex;align-items:center;gap:10px;height:48px">
+    <div class="stamp" style="width:34px;height:34px;padding:4px;background-size:6px 6px;background-position:-3px -3px"><div style="width: 100%; height: 100%; border-radius: 2px; display: flex; align-items: center; justify-content: center; background-color: #0a7564; background-image: none; color: #9a5a00"><span class="ms" style="font-size:16px;color:#fff">history</span></div></div>
+    <div style="font-weight:800;font-size:19px;letter-spacing:-0.3px;flex:1">LifeCache</div>
+    <span style="font-size:12px;font-weight:700;color:#0A7564;background:#E1F2EE;border-radius:999px;padding:5px 9px;display:flex;align-items:center;gap:4px"><span class="ms" style="font-size:14px">smartphone</span>Real</span>
+    <a href="Calendar.dc.html" aria-label="Month view" style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#16181D;text-decoration:none"><span class="ms">calendar_month</span></a>
+    <button aria-label="Sources" style="width:44px;height:44px;border:0;background:transparent;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#16181D"><span class="ms">database</span></button>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div style="font-size:13px;font-weight:600;color:#5E636E">Sunday, 6 December</div>
+    <h1 style="margin:0;font-size:30px;line-height:36px;font-weight:800;letter-spacing:-0.8px">Your days, rebuilt<br>from evidence.</h1>
+  </div>
+
+  <label style="display:flex;align-items:center;gap:10px;height:56px;background:#fff;border:1px solid #E4E4DF;border-radius:18px;padding:0 6px 0 16px;box-shadow:0 1px 2px rgba(20,22,28,.04)">
+    <span class="ms" style="color:#5E636E">search</span>
+    <input placeholder="Ask about your day…" style="flex:1;border:0;outline:0;font-size:15px;background:transparent;color:#16181D">
+    <button aria-label="Ask" style="width:44px;height:44px;border:0;border-radius:14px;background:#2B4FD8;color:#fff;display:flex;align-items:center;justify-content:center"><span class="ms">arrow_upward</span></button>
+  </label>
+
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div style="font-size:12px;font-weight:700;color:#5E636E;letter-spacing:0.6px;text-transform:uppercase">Try asking</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <button style="border:1px solid #E4E4DF;background:#fff;border-radius:999px;padding:9px 13px;font-size:13px;font-weight:600;color:#16181D;display:flex;gap:6px;align-items:center"><span class="ms" style="font-size:16px;color:#2B4FD8">co_present</span>My presentation last Thursday</button>
+      <button style="border:1px solid #E4E4DF;background:#fff;border-radius:999px;padding:9px 13px;font-size:13px;font-weight:600;color:#16181D;display:flex;gap:6px;align-items:center"><span class="ms" style="font-size:16px;color:#2B4FD8">science</span>Did I attend the lab?</button>
+      <button style="border:1px solid #E4E4DF;background:#fff;border-radius:999px;padding:9px 13px;font-size:13px;font-weight:600;color:#16181D;display:flex;gap:6px;align-items:center"><span class="ms" style="font-size:16px;color:#2B4FD8">local_laundry_service</span>When did I do laundry?</button>
+    </div>
+  </div>
+
+  <a href="Timeline.dc.html" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:14px;background:#fff;border:1px solid #E4E4DF;border-radius:22px;padding:18px;box-shadow:0 1px 2px rgba(20,22,28,.04),0 8px 24px rgba(20,22,28,.05)">
+    <div style="display:flex;align-items:flex-start;gap:12px">
+      <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+        <div style="font-size:12px;font-weight:700;color:#2B4FD8;letter-spacing:0.6px;text-transform:uppercase">Latest day</div>
+        <div style="font-size:20px;font-weight:800;letter-spacing:-0.3px">Thursday, 3 Dec</div>
+        <div style="font-size:13px;color:#5E636E;font-weight:500">14 events · 6 inferred · 1 conflict</div>
+      </div>
+      <div style="display:flex">
+        <div class="stamp" style="width:56px;height:66px;transform:rotate(-6deg)"><div style="width:100%;height:100%;background:linear-gradient(150deg,#9CC3B9,#3E7F73)"></div></div>
+        <div class="stamp" style="width:56px;height:66px;transform:rotate(5deg);margin-left:-18px;margin-top:6px"><div style="width:100%;height:100%;background:linear-gradient(160deg,#F2C98B,#C27A2C)"></div></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:0">
+      <div style="display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #F0F0EC"><span class="tnum" style="width:44px;font-size:13px;font-weight:700;color:#5E636E">07:30</span><span class="ms" style="font-size:18px;color:#0A7564">alarm</span><span style="font-size:14px;font-weight:600">Morning alarms</span></div>
+      <div style="display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #F0F0EC"><span class="tnum" style="width:44px;font-size:13px;font-weight:700;color:#5E636E">10:02</span><span class="ms" style="font-size:18px;color:#0A7564">co_present</span><span style="font-size:14px;font-weight:600;flex:1">Presentation · Design Review</span><span style="width:8px;height:8px;border-radius:4px;background:#0A7564"></span></div>
+      <div style="display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #F0F0EC"><span class="tnum" style="width:44px;font-size:13px;font-weight:700;color:#5E636E">14:00</span><span class="ms" style="font-size:18px;color:#C0341D">event_busy</span><span style="font-size:14px;font-weight:600;flex:1">Class · DBMS Lab</span><span style="font-size:11px;font-weight:700;color:#C0341D;background:#FBE6E1;border-radius:6px;padding:3px 7px">Missed?</span></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#2B4FD8">Open the day<span class="ms" style="font-size:18px">arrow_forward</span></div>
+  </a>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div style="font-size:12px;font-weight:700;color:#5E636E;letter-spacing:0.6px;text-transform:uppercase">Earlier days</div>
+    <div style="display:flex;flex-direction:column;background:#fff;border:1px solid #E4E4DF;border-radius:20px;overflow:hidden">
+      <a href="Timeline.dc.html" style="text-decoration:none;color:inherit;display:flex;align-items:center;gap:14px;padding:12px 14px">
+        <div class="stamp" style="width:46px;height:52px;padding:5px"><div style="width:100%;height:100%;background:#F0F0EC;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-size:9px;font-weight:800;color:#5E636E">WED</span><span style="font-size:17px;font-weight:800;line-height:18px">02</span></div></div>
+        <div style="flex:1"><div style="font-size:15px;font-weight:700">Wednesday, 2 Dec</div><div style="font-size:13px;color:#5E636E;font-weight:500">212 pieces of evidence</div></div>
+        <span class="ms" style="color:#9A9EA8">chevron_right</span>
+      </a>
+      <a href="Timeline.dc.html" style="text-decoration:none;color:inherit;display:flex;align-items:center;gap:14px;padding:12px 14px;border-top:1px solid #F0F0EC">
+        <div class="stamp" style="width:46px;height:52px;padding:5px"><div style="width:100%;height:100%;background:#F0F0EC;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-size:9px;font-weight:800;color:#5E636E">TUE</span><span style="font-size:17px;font-weight:800;line-height:18px">01</span></div></div>
+        <div style="flex:1"><div style="font-size:15px;font-weight:700">Tuesday, 1 Dec</div><div style="font-size:13px;color:#5E636E;font-weight:500">187 pieces of evidence</div></div>
+        <span class="ms" style="color:#9A9EA8">chevron_right</span>
+      </a>
+      <a href="Timeline.dc.html" style="text-decoration:none;color:inherit;display:flex;align-items:center;gap:14px;padding:12px 14px;border-top:1px solid #F0F0EC">
+        <div class="stamp" style="width:46px;height:52px;padding:5px"><div style="width:100%;height:100%;background:#F0F0EC;display:flex;flex-direction:column;align-items:center;justify-content:center"><span style="font-size:9px;font-weight:800;color:#5E636E">MON</span><span style="font-size:17px;font-weight:800;line-height:18px">30</span></div></div>
+        <div style="flex:1"><div style="font-size:15px;font-weight:700">Monday, 30 Nov</div><div style="font-size:13px;color:#5E636E;font-weight:500">240 pieces of evidence</div></div>
+        <span class="ms" style="color:#9A9EA8">chevron_right</span>
+      </a>
+    </div>
+  </div>
+
+  <a href="Onboarding.dc.html" style="text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:14px;border:1px solid #E4E4DF;color:#16181D;font-size:14px;font-weight:700"><span class="ms" style="font-size:18px">verified_user</span>Permissions</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

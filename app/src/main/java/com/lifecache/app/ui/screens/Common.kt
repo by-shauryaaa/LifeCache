@@ -3,23 +3,19 @@ package com.lifecache.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import com.lifecache.app.designsystem.components.LcIcons
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.lifecache.app.LifeCacheApp
 import com.lifecache.app.designsystem.LcTheme
+import com.lifecache.app.designsystem.components.LcTopBar
 import com.lifecache.app.di.AppContainer
 
 /** The app's dependency container, reachable from any screen. */
@@ -27,45 +23,30 @@ import com.lifecache.app.di.AppContainer
 fun appContainer(): AppContainer = (LocalContext.current.applicationContext as LifeCacheApp).container
 
 /**
- * Standard screen frame. Scaffold + top bar handle the system-bar insets that
- * Android 16 edge-to-edge requires (GUIDE §12.1). Always pass `padding` to content.
+ * Standard screen frame matching the v2 frames (`12.dp` top padding, `16.dp` horizontal padding,
+ * `52.dp` top bar). Handles Android 16 edge-to-edge safeDrawing insets.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LcScreen(
     title: String,
     onBack: (() -> Unit)? = null,
     subtitle: String? = null,
-    actions: @Composable () -> Unit = {},
+    quietTitle: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         containerColor = LcTheme.colors.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            title, color = LcTheme.colors.text, maxLines = 1,
-                            style = LcTheme.type.title.copy(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
-                        )
-                        if (subtitle != null) Text(subtitle, style = LcTheme.type.label.copy(fontWeight = FontWeight.SemiBold), color = LcTheme.colors.textMuted, maxLines = 1)
-                    }
-                },
-                navigationIcon = {
-                    if (onBack != null) IconButton(onClick = onBack) {
-                        Icon(LcIcons.ArrowBack, contentDescription = "Back", tint = LcTheme.colors.text)
-                    }
-                },
-                actions = { actions() },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = LcTheme.colors.background, scrolledContainerColor = LcTheme.colors.background),
-            )
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                LcTopBar(title = title, onBack = onBack, subtitle = subtitle, quietTitle = quietTitle)
+            }
         },
         content = content,
     )
 }
 
-/** Simple centered message for screens that are still placeholders. */
+/** Simple centered message for loading/empty states. */
 @Composable
 fun PlaceholderBody(padding: PaddingValues, lines: List<String>) {
     Column(

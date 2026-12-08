@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Event reconstruction</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block" rel="stylesheet">
+<style>
+body{margin:0;font-family:Manrope,system-ui,sans-serif}
+.ms{font-family:'Material Symbols Rounded';font-weight:400;font-style:normal;font-size:20px;line-height:1;display:inline-block;white-space:nowrap;font-feature-settings:'liga';-webkit-font-smoothing:antialiased}
+.stamp{background:radial-gradient(circle,transparent 2.4px,#fff 2.9px) -4px -4px/8px 8px;padding:5px;box-sizing:border-box;filter:drop-shadow(0 1px 1px rgba(20,22,28,.16)) drop-shadow(0 3px 6px rgba(20,22,28,.10))}
+.tnum{font-variant-numeric:tabular-nums}
+.lbl{font-size:12px;font-weight:700;color:#5E636E;letter-spacing:0.6px;text-transform:uppercase}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:1400px;box-sizing:border-box;background:#F7F7F5;color:#16181D;display:flex;flex-direction:column;padding:12px 16px 28px;gap:16px;font-family:Manrope,sans-serif">
+
+  <div style="display:flex;align-items:center;height:52px">
+    <a href="Timeline.dc.html" aria-label="Back" style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#16181D;text-decoration:none"><span class="ms">arrow_back</span></a>
+    <div style="flex:1;font-size:15px;font-weight:700;color:#5E636E">Thursday, 3 Dec</div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:8px;padding:0 4px">
+    <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:800;letter-spacing:-0.7px">Class · DBMS Lab</h1>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="tnum" style="font-size:14px;font-weight:700;color:#3B3F48">14:00 – 16:00</span>
+      <span style="font-size:11px;font-weight:700;color:#C0341D;background:#FBE6E1;border-radius:6px;padding:4px 8px">Low · 0.32</span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;color:#5E636E"><span class="ms" style="font-size:17px">calendar_month</span>From your “Classes” calendar · no room given</div>
+  </div>
+
+  <div style="background:#FBE6E1;border:1px solid #E7A597;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:800;color:#C0341D"><span class="ms" style="font-size:18px">warning</span>A class you may have missed</div>
+    <div style="font-size:14px;line-height:20px;font-weight:500">Classes calendar says DBMS Lab, 14:00–16:00, but you were at Hostel for 104 min of it.</div>
+    <div style="font-size:12px;font-weight:600;color:#7A3A2E">Which is right?</div>
+    <div style="display:flex;gap:8px">
+      <button style="flex:1;min-height:56px;border:1px solid #E7A597;background:#fff;border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:13px;font-weight:800;color:#16181D">I was there</span><span style="font-size:11px;font-weight:600;color:#5E636E">Calendar</span></button>
+      <button style="flex:1;min-height:56px;border:2px solid #C0341D;background:#fff;border-radius:14px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:13px;font-weight:800;color:#16181D;display:flex;gap:4px;align-items:center"><span class="ms" style="font-size:16px;color:#C0341D">check_circle</span>I wasn't</span><span style="font-size:11px;font-weight:600;color:#5E636E">Hostel · 14:06</span></button>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="lbl">Experience graph</div>
+    <div style="background:#fff;border:1px solid #E4E4DF;border-radius:20px;height:260px;position:relative">
+      <svg width="356" height="260" viewBox="0 0 356 260" role="img" aria-label="Graph: the class in the middle, linked to its calendar entry, the Hostel stay, two apps and a conflict" style="position:absolute;left:0;top:0">
+        <circle cx="178" cy="130" r="84" fill="none" stroke="#F0F0EC" stroke-width="1"></circle>
+        <line x1="178" y1="130" x2="178" y2="46" stroke="#0A7564" stroke-width="1.5"></line>
+        <line x1="178" y1="130" x2="258" y2="104" stroke="#0A7564" stroke-width="1.5"></line>
+        <line x1="178" y1="130" x2="227" y2="198" stroke="#0A7564" stroke-width="1.5"></line>
+        <line x1="178" y1="130" x2="129" y2="198" stroke="#0A7564" stroke-width="1.5"></line>
+        <line x1="98" y1="104" x2="178" y2="46" stroke="#C0341D" stroke-width="1.5"></line>
+        <line x1="98" y1="104" x2="258" y2="104" stroke="#C0341D" stroke-width="1.5" stroke-dasharray="2 4"></line>
+        <circle cx="178" cy="130" r="22" fill="#16181D"></circle>
+        <circle cx="178" cy="46" r="9" fill="#0A7564"></circle>
+        <circle cx="258" cy="104" r="9" fill="#0A7564"></circle>
+        <circle cx="227" cy="198" r="9" fill="#0A7564"></circle>
+        <circle cx="129" cy="198" r="9" fill="#0A7564"></circle>
+        <rect x="89" y="95" width="18" height="18" rx="4" fill="#C0341D"></rect>
+      </svg>
+      <span class="ms" style="position:absolute;left:167px;top:119px;font-size:22px;color:#fff">school</span>
+      <span style="position:absolute;left:192px;top:38px;font-size:11px;font-weight:700;color:#3B3F48">Calendar</span>
+      <span style="position:absolute;left:272px;top:96px;font-size:11px;font-weight:700;color:#3B3F48;width:76px">Hostel stay</span>
+      <span style="position:absolute;left:241px;top:191px;font-size:11px;font-weight:700;color:#3B3F48">YouTube ×6</span>
+      <span style="position:absolute;left:44px;top:191px;font-size:11px;font-weight:700;color:#3B3F48;width:74px;text-align:right">WhatsApp ×9</span>
+      <span style="position:absolute;left:20px;top:96px;font-size:11px;font-weight:700;color:#C0341D;width:62px;text-align:right">Conflict</span>
+    </div>
+    <div style="display:flex;gap:14px;font-size:11px;font-weight:600;color:#5E636E;padding:0 4px"><span>● recorded</span><span style="color:#9A5A00">◌ inferred</span><span style="color:#C0341D">■ disagree</span><span>Tap a dot</span></div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="lbl">Evidence (17)</div>
+    <div style="background:#fff;border:1px solid #E4E4DF;border-radius:20px;display:flex;flex-direction:column">
+      <div style="display:flex;gap:12px;align-items:center;padding:12px 14px">
+        <span class="ms" style="color:#2B4FD8;background:#E8ECFB;border-radius:10px;padding:7px;font-size:18px">calendar_month</span>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700">DBMS Lab</div><div class="tnum" style="font-size:12px;font-weight:600;color:#5E636E">Calendar · 14:00 – 16:00</div></div>
+        <span class="ms" style="color:#9A9EA8">chevron_right</span>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid #F0F0EC">
+        <span class="ms" style="color:#0A7564;background:#E1F2EE;border-radius:10px;padding:7px;font-size:18px">location_on</span>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700">Hostel</div><div class="tnum" style="font-size:12px;font-weight:600;color:#5E636E">Location · 13:10 – 17:40</div></div>
+        <span class="ms" style="color:#9A9EA8">chevron_right</span>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid #F0F0EC;background:#FAFAF8">
+        <span class="ms" style="color:#5E636E;background:#F0F0EC;border-radius:10px;padding:7px;font-size:18px">chat</span>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700">WhatsApp <span style="color:#5E636E">×9</span></div><div class="tnum" style="font-size:12px;font-weight:600;color:#5E636E">App · 14:02 – 15:51</div></div>
+        <span class="ms" style="color:#5E636E">expand_less</span>
+      </div>
+      <div style="display:flex;flex-direction:column;padding:0 14px 8px 58px;background:#FAFAF8">
+        <div class="tnum" style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#3B3F48;padding:6px 0;border-top:1px solid #F0F0EC"><span>14:02 – 14:09</span><span style="color:#5E636E">7 min</span></div>
+        <div class="tnum" style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#3B3F48;padding:6px 0;border-top:1px solid #F0F0EC"><span>14:31 – 14:33</span><span style="color:#5E636E">2 min</span></div>
+        <div style="font-size:12px;font-weight:700;color:#2B4FD8;padding:6px 0;border-top:1px solid #F0F0EC">Show 7 more</div>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid #F0F0EC">
+        <span class="ms" style="color:#5E636E;background:#F0F0EC;border-radius:10px;padding:7px;font-size:18px">smart_display</span>
+        <div style="flex:1"><div style="font-size:14px;font-weight:700">YouTube <span style="color:#5E636E">×6</span></div><div class="tnum" style="font-size:12px;font-weight:600;color:#5E636E">App · 14:40 – 15:58</div></div>
+        <span class="ms" style="color:#5E636E">expand_more</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="lbl">How sure, and why</div>
+    <div style="background:#fff;border:1px solid #E4E4DF;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px"><span style="width:96px;font-size:13px;font-weight:600">Calendar</span><div style="flex:1;height:6px;border-radius:3px;background:#F0F0EC"><div style="width:50%;height:6px;border-radius:3px;background:#0A7564"></div></div><span class="tnum" style="font-size:12px;font-weight:700;color:#5E636E;width:30px;text-align:right">0.50</span></div>
+      <div style="display:flex;align-items:center;gap:10px"><span style="width:96px;font-size:13px;font-weight:600">App ×15</span><div style="flex:1;height:6px;border-radius:3px;background:#F0F0EC"><div style="width:0%;height:6px;border-radius:3px;background:#0A7564"></div></div><span class="tnum" style="font-size:12px;font-weight:700;color:#5E636E;width:30px;text-align:right">0.00</span></div>
+      <div style="height:1px;background:#F0F0EC"></div>
+      <div class="tnum" style="font-size:13px;line-height:19px;color:#3B3F48;font-weight:500">Combined 0.50 · minus 0.18 for sources that disagree · <b style="font-weight:800;color:#16181D">final 0.32</b></div>
+      <div style="font-size:12px;line-height:17px;color:#5E636E;font-weight:500">Each source type counts once. A calendar slot alone is only intent (0.50). Apps used during a class don't count as being in it.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -54,7 +54,7 @@ fun ConfidenceBadge(confidence: Double, modifier: Modifier = Modifier, short: Bo
         color = fg,
         modifier = modifier
             .background(bg, RoundedCornerShape(6.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 7.dp, vertical = 3.dp),
     )
 }
 
@@ -68,7 +68,7 @@ fun Tag(
     icon: ImageVector? = null,
 ) {
     Row(
-        modifier.background(background, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier.background(background, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -87,7 +87,6 @@ fun Pill(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null,
             .background(c.surface)
             .border(1.dp, c.outline, RoundedCornerShape(999.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 40.dp)
             .padding(horizontal = 13.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -101,8 +100,10 @@ fun Pill(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null,
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(), style = LcTheme.type.label.copy(letterSpacing = 0.6.sp), color = LcTheme.colors.textMuted,
-        modifier = modifier.padding(top = LcTheme.spacing.sm),
+        text.uppercase(),
+        style = LcTheme.type.label.copy(fontSize = 12.sp, letterSpacing = 0.6.sp),
+        color = LcTheme.colors.textMuted,
+        modifier = modifier,
     )
 }
 
@@ -115,8 +116,8 @@ fun Modifier.dashedBorder(color: Color, radius: Dp, width: Dp = 1.5.dp): Modifie
 }
 
 /**
- * One event on the timeline: what the engine grouped from evidence. Solid card with an icon for
- * what it was, its stamps, its confidence and a conflict tag when sources disagree.
+ * One event on the timeline (`Timeline.dc.html`): solid card with icon tile, optional stamp strip,
+ * optional inline inference highlight (e.g. "Likely paid for it · 0.65"), or confidence/evidence/conflict tags.
  */
 @Composable
 fun EventCard(
@@ -129,47 +130,73 @@ fun EventCard(
     conflicts: Int = 0,
     inferences: Int = 0,
     media: List<Media> = emptyList(),
+    inlineInference: Pair<String, String>? = null,
+    conflictHint: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val c = LcTheme.colors
-    val s = LcTheme.spacing
     val conflict = conflicts > 0
+    val rich = media.isNotEmpty()
+    val compact = !rich && !conflict && inlineInference == null && inferences == 0 && evidenceCount <= 5
     Surface(
         modifier = modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(LcTheme.shapes.card),
         color = c.surface,
-        border = BorderStroke(1.dp, if (conflict) c.conflict.copy(alpha = 0.45f) else c.outline),
-        shadowElevation = if (media.isNotEmpty()) 1.dp else 0.dp,
+        border = BorderStroke(1.dp, if (conflict) c.conflictBorder else c.outline),
+        shadowElevation = if (rich) 2.dp else 0.dp,
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+        Column(
+            Modifier.padding(horizontal = 14.dp, vertical = if (rich) 14.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (rich) 10.dp else 8.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = if (rich) Alignment.Top else Alignment.CenterVertically,
+            ) {
                 IconTile(
                     eventIcon(title, conflict),
                     tint = if (conflict) c.conflict else c.evidence,
                     background = if (conflict) c.conflictContainer else c.evidenceContainer,
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = LcTheme.type.title.copy(fontWeight = FontWeight.ExtraBold), color = c.text)
+                    Text(
+                        title,
+                        style = if (rich) LcTheme.type.title.copy(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp)
+                        else LcTheme.type.title.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                        color = c.text,
+                    )
                     Text(listOfNotNull(timeRange, place).joinToString(" · "), style = LcTheme.type.mono, color = c.textMuted)
                 }
+                if (compact) ConfidenceBadge(confidence, short = true)
             }
-            ThumbnailStrip(media)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(s.xs + 2.dp), verticalArrangement = Arrangement.spacedBy(s.xs)) {
-                ConfidenceBadge(confidence)
-                Tag("$evidenceCount evidence")
-                if (inferences > 0) Tag("$inferences inferred", color = c.inference, background = c.inferenceContainer)
-                if (conflict) Tag(
-                    if (conflicts == 1) "Sources disagree" else "$conflicts conflicts",
-                    color = c.conflict, background = c.conflictContainer, icon = LcIcons.Warning,
-                )
+            if (rich) ThumbnailStrip(media, size = 54.dp, max = 3)
+            if (inlineInference != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(inferenceIcon(inlineInference.first), null, tint = c.inference, modifier = Modifier.size(16.dp))
+                    Text(inlineInference.second, style = LcTheme.type.bodyMuted.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = c.inference)
+                }
+            }
+            if (conflict) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Tag(
+                        conflictHint ?: if (conflicts == 1) "Sources disagree" else "$conflicts conflicts",
+                        color = c.conflict, background = c.conflictContainer, icon = LcIcons.Warning,
+                    )
+                    ConfidenceBadge(confidence)
+                }
+            } else if (!compact && inlineInference == null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ConfidenceBadge(confidence)
+                    Tag("$evidenceCount evidence")
+                    if (inferences > 0) Tag("$inferences inferred", color = c.inference, background = c.inferenceContainer)
+                }
             }
         }
     }
 }
 
 /**
- * A "Phone use" row (GUIDE §22.3 D6.C): background app use, one quiet line with no confidence,
- * so a day reads as what you did rather than every app you opened.
+ * A "Phone use" row (`Timeline.dc.html`): background app use, one quiet line with no confidence.
  */
 @Composable
 fun PhoneUseRow(title: String, timeRange: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
@@ -178,7 +205,7 @@ fun PhoneUseRow(title: String, timeRange: String, modifier: Modifier = Modifier,
         modifier.fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -189,8 +216,7 @@ fun PhoneUseRow(title: String, timeRange: String, modifier: Modifier = Modifier,
 }
 
 /**
- * An INFERENCE (GUIDE §12.2): dashed, tinted, "Derived from N signals", confidence.
- * Never used for evidence, and EvidenceCard is never used for this.
+ * An INFERENCE (`Timeline.dc.html`, `Event.dc.html`): dashed, warm amber tinted, icon + title + short confidence.
  */
 @Composable
 fun InferenceCard(
@@ -202,30 +228,25 @@ fun InferenceCard(
     timeRange: String? = null,
     ruleId: String? = null,
     kind: String? = null,
+    showMeta: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val c = LcTheme.colors
-    val radius = LcTheme.shapes.card
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(radius))
-            .background(c.inferenceContainer.copy(alpha = if (c.isDark) 0.6f else 0.5f))
-            .dashedBorder(c.inference.copy(alpha = 0.8f), radius)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(inferenceIcon(kind), null, tint = c.inference, modifier = Modifier.size(18.dp))
-            Text(title, style = LcTheme.type.title, color = c.text, modifier = Modifier.weight(1f))
-            ConfidenceBadge(confidence, short = true)
-        }
-        if (timeRange != null) Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
-        Text(explanation, style = LcTheme.type.bodyMuted, color = c.text)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
-            Tag("Derived from $signals ${if (signals == 1) "signal" else "signals"}", color = c.inference, background = c.inferenceContainer)
-            if (ruleId != null) Tag(ruleId, color = c.inference, background = c.inferenceContainer)
+    DashedCard(modifier = modifier, radius = LcTheme.shapes.card, onClick = onClick) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(inferenceIcon(kind), null, tint = c.inference, modifier = Modifier.size(18.dp))
+                Text(title, style = LcTheme.type.title.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = c.text, modifier = Modifier.weight(1f))
+                ConfidenceBadge(confidence, short = true)
+            }
+            if (showMeta && timeRange != null) Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
+            Text(explanation, style = LcTheme.type.bodyMuted.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium), color = c.textSecondary)
+            if (showMeta) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    Tag("Derived from $signals ${if (signals == 1) "signal" else "signals"}", color = c.inference, background = c.inferenceContainer)
+                    if (ruleId != null) Tag(ruleId, color = c.inference, background = c.inferenceContainer)
+                }
+            }
         }
     }
 }
@@ -234,8 +255,7 @@ fun InferenceCard(
 data class ConflictSide(val label: String, val detail: String, val chosen: Boolean, val onPick: () -> Unit)
 
 /**
- * A CONTRADICTION (GUIDE §12.2): warning banner, the sources side by side, "Which is right?".
- * Shown, never silently resolved.
+ * A CONTRADICTION (`Event.dc.html`): warning banner, the sources side by side, "Which is right?".
  */
 @Composable
 fun ContradictionBanner(
@@ -250,16 +270,19 @@ fun ContradictionBanner(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = c.conflictContainer,
-        border = BorderStroke(1.dp, c.conflict.copy(alpha = if (resolved) 0.3f else 0.5f)),
+        border = BorderStroke(1.dp, c.conflictBorder),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(if (resolved) LcIcons.CheckCircle else LcIcons.Warning, null, tint = c.conflict, modifier = Modifier.size(18.dp))
                 Text(if (resolved) "$title · resolved" else title, style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.ExtraBold), color = c.conflict)
             }
-            Text(explanation, style = LcTheme.type.body, color = c.text)
-            Text(if (resolved) "You picked the one marked. Tap the other to change it." else "Which is right?",
-                style = LcTheme.type.label, color = c.textMuted)
+            Text(explanation, style = LcTheme.type.body.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.text)
+            Text(
+                if (resolved) "You picked the one marked. Tap the other to change it." else "Which is right?",
+                style = LcTheme.type.label.copy(fontWeight = FontWeight.SemiBold),
+                color = if (c.isDark) c.textMuted else Color(0xFF7A3A2E),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 sides.forEach { side ->
                     Surface(
@@ -267,14 +290,14 @@ fun ContradictionBanner(
                         modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                         shape = RoundedCornerShape(14.dp),
                         color = c.surface,
-                        border = BorderStroke(if (side.chosen) 2.dp else 1.dp, if (side.chosen) c.conflict else c.conflict.copy(alpha = 0.35f)),
+                        border = BorderStroke(if (side.chosen) 2.dp else 1.dp, if (side.chosen) c.conflict else c.conflictBorder),
                     ) {
-                        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (side.chosen) Icon(LcIcons.CheckCircle, null, tint = c.conflict, modifier = Modifier.size(16.dp))
                                 Text(side.label, style = LcTheme.type.bodyMuted.copy(fontWeight = FontWeight.ExtraBold), color = c.text)
                             }
-                            Text(side.detail, style = LcTheme.type.label.copy(fontWeight = FontWeight.SemiBold), color = c.textMuted, maxLines = 2)
+                            Text(side.detail, style = LcTheme.type.label.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = c.textMuted, maxLines = 2)
                         }
                     }
                 }
@@ -284,7 +307,7 @@ fun ContradictionBanner(
 }
 
 /**
- * The Ask bar (GUIDE §12.1): one line of text, sent with the keyboard's search key or the button.
+ * The Ask bar (`Main.dc.html` with search icon, `Ask.dc.html` with active accent border).
  */
 @Composable
 fun AskBar(
@@ -293,9 +316,11 @@ fun AskBar(
     onAsk: () -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "Ask about your day…",
+    showSearchIcon: Boolean = true,
+    activeBorder: Boolean = false,
 ) {
     val c = LcTheme.colors
-    val focusedLook = value.isNotBlank()
+    val focusedLook = activeBorder || value.isNotBlank()
     Row(
         modifier
             .fillMaxWidth()
@@ -307,7 +332,7 @@ fun AskBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(LcIcons.Search, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+        if (showSearchIcon) Icon(LcIcons.Search, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -325,29 +350,26 @@ fun AskBar(
         )
         Box(
             Modifier.size(44.dp).clip(RoundedCornerShape(14.dp))
-                .background(if (value.isNotBlank()) c.accent else c.surfaceMuted)
+                .background(if (value.isNotBlank()) c.accent else c.accent.copy(alpha = 0.85f))
                 .clickable(enabled = value.isNotBlank(), onClick = onAsk),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                LcIcons.ArrowUpward, contentDescription = "Ask",
-                tint = if (value.isNotBlank()) Color.White else c.textMuted, modifier = Modifier.size(20.dp),
-            )
+            Icon(LcIcons.ArrowUpward, contentDescription = "Ask", tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }
 
 /**
- * One line of an answer. Evidence is solid, inference dashed with its confidence, a whole
- * event shows its confidence badge. Tap to see where it came from.
+ * One line of an answer (`Ask.dc.html`): solid recorded card, dashed amber inferred card, or photo stamp card.
  */
 @Composable
 fun AnswerLine(
     text: String,
     kind: AnswerKind,
     modifier: Modifier = Modifier,
-    timeRange: String? = null,
+    subtitle: String? = null,
     confidence: Double? = null,
+    icon: ImageVector? = null,
     media: Media? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -356,8 +378,8 @@ fun AnswerLine(
     val shape = RoundedCornerShape(radius)
     val framed = when (kind) {
         AnswerKind.INFERENCE -> modifier.fillMaxWidth().clip(shape)
-            .background(c.inferenceContainer.copy(alpha = if (c.isDark) 0.6f else 0.5f))
-            .dashedBorder(c.inference.copy(alpha = 0.8f), radius)
+            .background(c.inferenceSurface)
+            .dashedBorder(c.inferenceBorder, radius)
         AnswerKind.EVIDENCE, AnswerKind.EVENT -> modifier.fillMaxWidth().clip(shape)
             .background(c.surface)
             .border(1.dp, c.outline, shape)
@@ -365,18 +387,28 @@ fun AnswerLine(
     Row(
         framed.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (media != null) 12.dp else 8.dp),
     ) {
+        if (icon != null && media == null) {
+            Icon(icon, null, tint = if (kind == AnswerKind.INFERENCE) c.inference else c.evidence, modifier = Modifier.size(18.dp))
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text,
-                style = LcTheme.type.bodyMuted.copy(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = if (kind == AnswerKind.EVENT) FontWeight.Bold else FontWeight.SemiBold),
+                style = LcTheme.type.bodyMuted.copy(
+                    fontSize = 14.sp, lineHeight = 19.sp,
+                    fontWeight = if (kind == AnswerKind.EVENT) FontWeight.Bold else FontWeight.SemiBold,
+                ),
                 color = c.text,
             )
-            if (timeRange != null) Text(timeRange, style = LcTheme.type.mono, color = c.textMuted)
+            if (subtitle != null) Text(subtitle, style = LcTheme.type.mono, color = c.textMuted)
         }
-        if (confidence != null) ConfidenceBadge(confidence, short = kind == AnswerKind.INFERENCE)
-        if (media != null) Thumbnail(media, 76.dp, rotation = 3f)
+        if (confidence != null) ConfidenceBadge(confidence, short = true)
+        if (media != null) {
+            Thumbnail(media, size = 72.dp, height = 80.dp, edge = 6.dp, hole = 2.4.dp, step = 8.dp, rotation = 3f)
+        } else if (kind == AnswerKind.EVIDENCE && onClick != null) {
+            Icon(LcIcons.KeyboardArrowRight, null, tint = c.textSubtle, modifier = Modifier.size(18.dp))
+        }
     }
 }
 

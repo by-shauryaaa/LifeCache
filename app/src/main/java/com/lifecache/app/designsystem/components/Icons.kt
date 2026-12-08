@@ -16,7 +16,10 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lifecache.app.data.db.AppCategory
+import com.lifecache.app.data.db.ObservationEntity
 import com.lifecache.app.data.db.Source
+import com.lifecache.app.engine.AppPurposes
 import com.lifecache.app.engine.InferenceRules
 
 /** The icon for an event, from its title (the engine names events by purpose: "Laundry · …"). */
@@ -47,13 +50,39 @@ fun eventIcon(title: String, conflict: Boolean = false): ImageVector {
 
 fun sourceIcon(source: Source): ImageVector = when (source) {
     Source.PHOTO -> LcIcons.PhotoCamera
-    Source.SCREENSHOT -> LcIcons.Screenshot
+    Source.SCREENSHOT -> LcIcons.ScreenshotMonitor
     Source.AUDIO -> LcIcons.Mic
     Source.CALENDAR -> LcIcons.CalendarMonth
     Source.APP_USAGE -> LcIcons.Apps
     Source.LOCATION -> LcIcons.LocationOn
     Source.MESSAGE -> LcIcons.Chat
 }
+
+fun appIcon(o: ObservationEntity): ImageVector {
+    val resolved = AppPurposes.resolve(o)
+    val t = resolved.title.lowercase()
+    return when (resolved.appCategory) {
+        AppCategory.PAYMENT -> LcIcons.Payments
+        AppCategory.SERVICE -> if ("laundry" in t || "wash" in t) LcIcons.LocalLaundryService else LcIcons.Apps
+        AppCategory.ALARM -> LcIcons.Alarm
+        AppCategory.RIDE -> LcIcons.DirectionsCar
+        AppCategory.FOOD -> LcIcons.Restaurant
+        AppCategory.SHOPPING -> LcIcons.ShoppingBag
+        AppCategory.NAVIGATION -> LcIcons.Directions
+        AppCategory.CALLS -> LcIcons.Call
+        AppCategory.MEETING -> LcIcons.VideoCall
+        AppCategory.FITNESS -> LcIcons.FitnessCenter
+        AppCategory.SLIDES -> LcIcons.Slideshow
+        AppCategory.DOCS -> LcIcons.Description
+        AppCategory.MESSAGING, AppCategory.MAIL -> LcIcons.Chat
+        AppCategory.VIDEO -> LcIcons.SmartDisplay
+        AppCategory.CAMERA -> LcIcons.PhotoCamera
+        else -> LcIcons.Apps
+    }
+}
+
+fun observationIcon(o: ObservationEntity): ImageVector =
+    if (o.source == Source.APP_USAGE) appIcon(o) else sourceIcon(o.source)
 
 fun inferenceIcon(kind: String?): ImageVector = when (kind) {
     InferenceRules.TRAVEL -> LcIcons.DirectionsWalk

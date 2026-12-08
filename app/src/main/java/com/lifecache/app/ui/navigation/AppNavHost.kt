@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.lifecache.app.ui.screens.AskScreen
+import com.lifecache.app.ui.screens.CalendarScreen
 import com.lifecache.app.ui.screens.EventScreen
 import com.lifecache.app.ui.screens.HomeScreen
 import com.lifecache.app.ui.screens.OnboardingScreen
@@ -13,9 +14,10 @@ import com.lifecache.app.ui.screens.SourcesScreen
 import com.lifecache.app.ui.screens.TimelineScreen
 import com.lifecache.app.ui.screens.WhyScreen
 
-/** Every screen from GUIDE §12.3 and how to reach it. */
+/** Every screen from GUIDE §12.3 + v2 design (`calendar`) and how to reach it. */
 object Routes {
     const val HOME = "home"
+    const val CALENDAR = "calendar"
     const val ONBOARDING = "onboarding"
     const val SOURCES = "sources"
     const val TIMELINE = "timeline/{dayKey}"
@@ -39,8 +41,15 @@ fun AppNavHost() {
             HomeScreen(
                 onAsk = { nav.navigate(Routes.ask(it)) },
                 onOpenDay = { nav.navigate(Routes.timeline(it)) },
+                onOpenCalendar = { nav.navigate(Routes.CALENDAR) },
                 onOpenSources = { nav.navigate(Routes.SOURCES) },
                 onOpenOnboarding = { nav.navigate(Routes.ONBOARDING) },
+            )
+        }
+        composable(Routes.CALENDAR) {
+            CalendarScreen(
+                onClose = back,
+                onOpenDay = { nav.navigate(Routes.timeline(it)) },
             )
         }
         composable(Routes.TIMELINE) { entry ->

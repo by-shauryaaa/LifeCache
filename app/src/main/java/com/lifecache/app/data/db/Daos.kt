@@ -40,6 +40,18 @@ interface ObservationDao {
     @Query("SELECT dayKey, COUNT(*) AS count FROM observation WHERE dataset = :dataset GROUP BY dayKey ORDER BY dayKey DESC")
     fun observeDaySummaries(dataset: Dataset): Flow<List<DaySummary>>
 
+    /** The photos of a date range, newest first: the month view's stamp collage. */
+    @Query("SELECT * FROM observation WHERE dataset = :dataset AND source = 'PHOTO' AND dayKey BETWEEN :from AND :to ORDER BY startTime DESC LIMIT :limit")
+    fun observePhotos(dataset: Dataset, from: String, to: String, limit: Int): Flow<List<ObservationEntity>>
+
+    /** Each day's first photo in a date range: the stamp on that day's calendar cell. */
+    @Query(
+        "SELECT o.* FROM observation o JOIN (SELECT dayKey AS dk, MIN(startTime) AS st FROM observation " +
+            "WHERE dataset = :dataset AND source = 'PHOTO' AND dayKey BETWEEN :from AND :to GROUP BY dayKey) m " +
+            "ON o.dayKey = m.dk AND o.startTime = m.st WHERE o.dataset = :dataset AND o.source = 'PHOTO'"
+    )
+    fun observeFirstPhotos(dataset: Dataset, from: String, to: String): Flow<List<ObservationEntity>>
+
     @Query("DELETE FROM observation WHERE dataset = :dataset")
     suspend fun deleteDataset(dataset: Dataset)
 
